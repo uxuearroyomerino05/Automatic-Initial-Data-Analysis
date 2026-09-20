@@ -1,0 +1,226 @@
+********************************************
+Performing initial analysis of the dataset...
+Number of variables: 12
+Number of observations: 891
+Data types of variables:
+PassengerId      int64
+Survived         int64
+Pclass           int64
+Name               str
+Sex                str
+Age            float64
+SibSp            int64
+Parch            int64
+Ticket             str
+Fare           float64
+Cabin              str
+Embarked           str
+Missing values per variable:
+PassengerId      0
+Survived         0
+Pclass           0
+Name             0
+Sex              0
+Age            177
+SibSp            0
+Parch            0
+Ticket           0
+Fare             0
+Cabin          687
+Embarked         2
+********************************************
+********************************************
+Performing autocorrelation and statistical graph analysis...
+Chi-square test and bias-corrected Cramer's V for categorical variables.
+Chi-square test results:
+  Name vs Sex: chi2=891.0000, p_value=0.4842, dof=890, significant=False
+  Name vs Ticket: chi2=605880.0000, p_value=0.2681, dof=605200, significant=False
+  Name vs Cabin: chi2=29784.0000, p_value=0.2738, dof=29638, significant=False
+  Name vs Embarked: chi2=1778.0000, p_value=0.4822, dof=1776, significant=False
+  Sex vs Ticket: chi2=658.6512, p_value=0.7146, dof=680, significant=False
+  Sex vs Cabin: chi2=150.5382, p_value=0.3814, dof=146, significant=False
+  Sex vs Embarked: chi2=13.3556, p_value=0.0013, dof=2, significant=True
+  Ticket vs Cabin: chi2=25959.0000, p_value=0.0000, dof=20586, significant=True
+  Ticket vs Embarked: chi2=1770.2159, p_value=0.0000, dof=1358, significant=True
+  Cabin vs Embarked: chi2=364.0471, p_value=0.0020, dof=290, significant=True
+Bias-corrected Cramer's V:
+  Name vs Sex: V=1.0000
+  Name vs Ticket: V=2.0575
+  Name vs Cabin: V=1.8825
+  Name vs Embarked: V=1.0006
+  Sex vs Ticket: V=0.8596
+  Sex vs Cabin: V=0.8583
+  Sex vs Embarked: V=0.1180
+  Ticket vs Cabin: V=1.7143
+  Ticket vs Embarked: V=0.9984
+  Cabin vs Embarked: V=0.9514
+Correlation matrix and pairplot for numerical variables.
+Correlation matrix:
+             PassengerId  Survived    Pclass       Age     SibSp     Parch      Fare
+PassengerId     1.000000 -0.005007 -0.035144  0.036847 -0.057527 -0.001652  0.012658
+Survived       -0.005007  1.000000 -0.338481 -0.077221 -0.035322  0.081629  0.257307
+Pclass         -0.035144 -0.338481  1.000000 -0.369226  0.083081  0.018443 -0.549500
+Age             0.036847 -0.077221 -0.369226  1.000000 -0.308247 -0.189119  0.096067
+SibSp          -0.057527 -0.035322  0.083081 -0.308247  1.000000  0.414838  0.159651
+Parch          -0.001652  0.081629  0.018443 -0.189119  0.414838  1.000000  0.216225
+Fare            0.012658  0.257307 -0.549500  0.096067  0.159651  0.216225  1.000000
+********************************************
+********************************************
+Preprocessing the data...
+--- Correcting the null values...
+Special NaN values: ['?', '-', '--', '...', 'missing', 'unknown', 'undefined', 'not available', 'not applicable', 'no data', 'blank', 'N/D', 'NR', 'SD', 'SIN DATO', '-999', '-9999', '999', '9999', '99999']
+Replacing '?' with NaN.
+Replacing '-' with NaN.
+Replacing '--' with NaN.
+Replacing '...' with NaN.
+Replacing 'missing' with NaN.
+Replacing 'unknown' with NaN.
+Replacing 'undefined' with NaN.
+Replacing 'not available' with NaN.
+Replacing 'not applicable' with NaN.
+Replacing 'no data' with NaN.
+Replacing 'blank' with NaN.
+Replacing 'N/D' with NaN.
+Replacing 'NR' with NaN.
+Replacing 'SD' with NaN.
+Replacing 'SIN DATO' with NaN.
+Replacing '-999' with NaN.
+Replacing '-9999' with NaN.
+Replacing '999' with NaN.
+Replacing '9999' with NaN.
+Replacing '99999' with NaN.
+--- Cleaning the data...
+Removed duplicated rows. New shape: (891, 12)
+New data types of variables:
+PassengerId      Int64
+Survived         Int64
+Pclass           Int64
+Name               str
+Sex                str
+Age            Float64
+SibSp            Int64
+Parch            Int64
+Ticket             str
+Fare           Float64
+Cabin              str
+Embarked           str
+--- Detecting and removing outliers...
+--- Coding categorical variables...
+Column 'PassengerId' is not a categorical variable. No coding needed.
+Column 'Survived' is not a categorical variable. No coding needed.
+Column 'Pclass' is not a categorical variable. No coding needed.
+Column 'Name' has 891 unique values. Coded using frequency encoding as 'Name_encoded'.
+Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
+Column 'Age' is not a categorical variable. No coding needed.
+Column 'SibSp' is not a categorical variable. No coding needed.
+Column 'Parch' is not a categorical variable. No coding needed.
+Column 'Ticket' has 681 unique values. Coded using frequency encoding as 'Ticket_encoded'.
+Column 'Fare' is not a categorical variable. No coding needed.
+Column 'Cabin' has 147 unique values. Coded using frequency encoding as 'Cabin_encoded'.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
+Temporary median imputation applied to numerical columns for outlier detection: ['PassengerId', 'Survived', 'Pclass', 'Age', 'SibSp', 'Parch', 'Fare', 'Name_encoded', 'Sex_male', 'Ticket_encoded', 'Cabin_encoded', 'Embarked_Q', 'Embarked_S']
+Outlier detection completed. 45 outliers detected and removed.
+Final dataset shape after outlier removal: (846, 12)
+--- Model type selected: classification
+--- Target variable selected: Survived
+5- Dataset split into train, validation and test sets.
+Training set shape: (591, 11), Validation set shape: (85, 11), Test set shape: (170, 11)
+--- Imputing null values...
+Null percentages per column in X_train:
+Age         19.120135
+Cabin       78.510998
+Embarked     0.338409
+--- Coding categorical variables...
+Column 'PassengerId' is not a categorical variable. No coding needed.
+Column 'Pclass' is not a categorical variable. No coding needed.
+Column 'Name' has 591 unique values. Coded using frequency encoding as 'Name_encoded'.
+Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
+Column 'Age' is not a categorical variable. No coding needed.
+Column 'SibSp' is not a categorical variable. No coding needed.
+Column 'Parch' is not a categorical variable. No coding needed.
+Column 'Ticket' has 504 unique values. Coded using frequency encoding as 'Ticket_encoded'.
+Column 'Fare' is not a categorical variable. No coding needed.
+Column 'Cabin' has 106 unique values. Coded using frequency encoding as 'Cabin_encoded'.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
+--- Coding categorical variables...
+Column 'PassengerId' is not a categorical variable. No coding needed.
+Column 'Pclass' is not a categorical variable. No coding needed.
+Column 'Name' has 85 unique values. Coded using frequency encoding as 'Name_encoded'.
+Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
+Column 'Age' is not a categorical variable. No coding needed.
+Column 'SibSp' is not a categorical variable. No coding needed.
+Column 'Parch' is not a categorical variable. No coding needed.
+Column 'Ticket' has 78 unique values. Coded using frequency encoding as 'Ticket_encoded'.
+Column 'Fare' is not a categorical variable. No coding needed.
+Column 'Cabin' has 21 unique values. Coded using frequency encoding as 'Cabin_encoded'.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
+Column 'Embarked' has 0.3% nulls. Imputing with median/mode.
+Columns with more than 5% nulls detected. Applying multivariate imputation (MissForest).
+Columns with nulls: ['Age', 'Cabin']
+Multivariate imputation completed successfully.
+--- Scaled and normalized numerical variables: ['PassengerId', 'Pclass', 'SibSp', 'Parch', 'Fare', 'Age']
+--- Coding categorical variables...
+Column 'PassengerId' is not a categorical variable. No coding needed.
+Column 'Pclass' is not a categorical variable. No coding needed.
+Column 'Name' has 589 unique values. Coded using frequency encoding as 'Name_encoded'.
+Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
+Column 'SibSp' is not a categorical variable. No coding needed.
+Column 'Parch' is not a categorical variable. No coding needed.
+Column 'Ticket' has 503 unique values. Coded using frequency encoding as 'Ticket_encoded'.
+Column 'Fare' is not a categorical variable. No coding needed.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
+Column 'Age' is not a categorical variable. No coding needed.
+Column 'Cabin' has 105 unique values. Coded using frequency encoding as 'Cabin_encoded'.
+--- Coding categorical variables...
+Column 'PassengerId' is not a categorical variable. No coding needed.
+Column 'Pclass' is not a categorical variable. No coding needed.
+Column 'Name' has 85 unique values. Coded using frequency encoding as 'Name_encoded'.
+Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
+Column 'SibSp' is not a categorical variable. No coding needed.
+Column 'Parch' is not a categorical variable. No coding needed.
+Column 'Ticket' has 78 unique values. Coded using frequency encoding as 'Ticket_encoded'.
+Column 'Fare' is not a categorical variable. No coding needed.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
+Column 'Age' is not a categorical variable. No coding needed.
+Column 'Cabin' has 21 unique values. Coded using frequency encoding as 'Cabin_encoded'.
+--- Coding categorical variables...
+Column 'PassengerId' is not a categorical variable. No coding needed.
+Column 'Pclass' is not a categorical variable. No coding needed.
+Column 'Name' has 170 unique values. Coded using frequency encoding as 'Name_encoded'.
+Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
+Column 'SibSp' is not a categorical variable. No coding needed.
+Column 'Parch' is not a categorical variable. No coding needed.
+Column 'Ticket' has 162 unique values. Coded using frequency encoding as 'Ticket_encoded'.
+Column 'Fare' is not a categorical variable. No coding needed.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
+Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
+Column 'Age' is not a categorical variable. No coding needed.
+Column 'Cabin' has 37 unique values. Coded using frequency encoding as 'Cabin_encoded'.
+---Dropping original string columns after encoding: ['Name', 'Sex', 'Ticket', 'Embarked', 'Cabin']
+---Dropping original string columns after encoding: ['Name', 'Sex', 'Ticket', 'Embarked', 'Cabin']
+---Dropping original string columns after encoding: ['Name', 'Sex', 'Ticket', 'Embarked', 'Cabin']
+--- Managing imbalanced data...
+Applying SMOTEENN...
+Distribution for SMOTEENN ---
+Survived
+1    201
+0    180
+Applying ADASYN...
+Distribution for ADASYN ---
+Survived
+1    357
+0    355
+Applying SMOTETomek...
+Distribution for SMOTETomek ---
+Survived
+0    324
+1    324
+Comparing results...
+The training set doesn't improve when balanced.
+The training set doesn't improve when balanced.
+********************************************

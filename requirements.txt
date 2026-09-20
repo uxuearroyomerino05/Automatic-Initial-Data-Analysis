@@ -1,0 +1,20 @@
+# Core data handling
+numpy==2.5.0
+pandas==3.0.3
+
+# Machine learning
+scikit-learn==1.9.0
+imbalanced-learn==0.14.1
+lightgbm==4.6.0
+MissForest==4.2.3
+
+# Statistics
+scipy==1.18.0
+
+# Visualization
+matplotlib==3.11.0
+seaborn==0.13.2
+
+# Utilities
+joblib==1.5.0
+tqdm==4.68.2

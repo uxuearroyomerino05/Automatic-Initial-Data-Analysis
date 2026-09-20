@@ -52,7 +52,7 @@ def write_document(document_name, text):
     """
 
     f = open(document_name, "a+")
-    f.write(text)
+    f.write(text+"\n")
     f.close()
 
 # Save the pandas in a csv
