@@ -1,0 +1,159 @@
+
+============================================
+AUTOMATIC INITIAL DATA ANALYSIS - NEW RUN
+Dataset: auto_mpg.csv
+Date: 2026-11-23 09:42:17
+The dataset was read: 398 rows and 9 columns.
+
+********************************************
+Step 3: initial analysis
+********************************************
+Number of variables: 9
+Sample size (number of observations): 398
+Initial format of the variables:
+mpg             float64
+cylinders         int64
+displacement    float64
+horsepower      float64
+weight          float64
+acceleration    float64
+model_year        int64
+origin            int64
+car_name            str
+Missing values per variable (before the cleaning):
+mpg             0
+cylinders       0
+displacement    0
+horsepower      6
+weight          0
+acceleration    0
+model_year      0
+origin          0
+car_name        0
+
+********************************************
+Step 4: data cleaning
+********************************************
+--- Marking the null values...
+No null values given. The most common ones are used: ['?', '-', '--', '...', 'missing', 'unknown', 'undefined', 'not available', 'not applicable', 'no data', 'blank', 'N/D', 'NR', 'SD', 'SIN DATO', '-999', '-9999', '999', '9999', '99999']
+--- Duplicated rows removed: 0. New shape: (398, 9)
+--- Updating the data types of the variables...
+New data types of the variables:
+mpg             float
+cylinders         int
+displacement    float
+horsepower      float
+weight          float
+acceleration    float
+model_year        int
+origin            int
+car_name          str
+Variable formats in memory:
+mpg             float64
+cylinders         int64
+displacement    float64
+horsepower      float64
+weight          float64
+acceleration    float64
+model_year        int64
+origin            int64
+car_name         object
+
+********************************************
+Step 5: null values handling
+********************************************
+Percentage of null values per variable:
+horsepower    1.51
+--- Univariate imputation (variables with 5% of null values or less)
+Variable 'horsepower': imputed with 'median'. Change in correlation: median=0.00265 mean=0.00425 mode=0.01990
+Null values left in the dataset: 0
+
+********************************************
+Step 6: target variable definition
+********************************************
+Model type selected: regression
+Target variable selected: mpg
+Variables discarded: []
+Dataset shape after discarding variables: (398, 9)
+
+********************************************
+Step 7: correlation analysis and statistical graphs
+********************************************
+'car_name' has more than 50 categories. It is skipped in the Chi-square test.
+No categorical variable pairs found for the Chi-square test.
+Correlation matrix:
+                   mpg  cylinders  displacement  horsepower    weight  acceleration  model_year    origin
+mpg           1.000000  -0.775396     -0.804203   -0.773453 -0.831741      0.420289    0.579267  0.563450
+cylinders    -0.775396   1.000000      0.950721    0.841284  0.896017     -0.505419   -0.348746 -0.562543
+displacement -0.804203   0.950721      1.000000    0.895778  0.932824     -0.543684   -0.370164 -0.609409
+horsepower   -0.773453   0.841284      0.895778    1.000000  0.862442     -0.686590   -0.413733 -0.452096
+weight       -0.831741   0.896017      0.932824    0.862442  1.000000     -0.417457   -0.306564 -0.581024
+acceleration  0.420289  -0.505419     -0.543684   -0.686590 -0.417457      1.000000    0.288137  0.205873
+model_year    0.579267  -0.348746     -0.370164   -0.413733 -0.306564      0.288137    1.000000  0.180662
+origin        0.563450  -0.562543     -0.609409   -0.452096 -0.581024      0.205873    0.180662  1.000000
+--- Detecting and removing outliers with Isolation Forest...
+Outliers detected and removed: 20 of 398 rows.
+Dataset shape after removing the outliers: (378, 9)
+
+********************************************
+Step 8: predictive variables selection
+********************************************
+Selection method: backward
+p-value for the backward elimination: 0.05
+Removed 'cylinders' (p-value = 0.9264).
+Removed 'acceleration' (p-value = 0.3266).
+Removed 'displacement' (p-value = 0.1246).
+Removed 'horsepower' (p-value = 0.1059).
+p-values of the last fitted model:
+weight        0.0000
+model_year    0.0000
+origin        0.0114
+car_name      0.0000
+Predictors selected: ['weight', 'model_year', 'origin', 'car_name']
+Dataset after the variable selection saved with shape (378, 5).
+
+********************************************
+Step 9: data preparation for the models
+********************************************
+Training set: (264, 4), validation set: (38, 4), test set: (76, 4)
+Encoding of the categorical variables:
+  car_name: target encoding
+
+********************************************
+Steps 10 and 11: models creation and comparison
+********************************************
+Problem type: regression
+--- Training LinearRegression...
+--- Training RANSAC...
+--- Training Theil-Sen...
+--- Training Huber...
+Comparison of the regression models (validation set):
+                      R2    RMSE    MAPE
+Huber             0.8281  2.9935  0.1111
+RANSAC            0.6745  4.1198  0.1594
+LinearRegression  0.6422  4.3194  0.1678
+Theil-Sen         0.1933  6.4855  0.2244
+Best model (Huber) evaluated with the test set:
+R2      0.8882
+RMSE    2.3936
+MAPE    0.0806
+Best model: Huber
+
+********************************************
+Step 12: interpretability with SHAP
+********************************************
+Model explained: Huber
+SHAP values calculated for 76 rows.
+Mean absolute SHAP value :
+weight        4.3371
+model_year    1.4209
+origin        0.6994
+car_name      0.1001
+Force plot  saved as shap_force.html
+Rows chosen randomly for the waterfall graphs: [6, 32, 48, 56, 75]
+
+********************************************
+Step 13: report
+********************************************
+The report, the graphs and the csv are in: c:\Users\User\OneDrive\Escritorio\Portafolio_Proyects\Automatic-Initial-Data-Analysis\outputs/auto_mpg
+Report document: c:\Users\User\OneDrive\Escritorio\Portafolio_Proyects\Automatic-Initial-Data-Analysis\outputs/auto_mpg/Report.txt

@@ -1,42 +1,158 @@
 import os
 
-#Ask for the dataset
+from fields import DATASETS_FOLDER
+
+MAX_VALUES_SHOWN = 30
+DATA_TYPES = ["int", "float", "str", "bool", "datetime"]
+
+
+def ask_yes_no(question):
+    """Asks a yes/no question until a valid answer is given.
+
+    Args:
+        question (str): Question shown to the user.
+
+    Returns:
+        bool: True for 'yes' and False for 'no'.
+    """
+
+    while True:
+        answer = input(f"{question} (yes, no): ").strip().lower()
+        if answer == "yes":
+            return True
+        if answer == "no":
+            return False
+        print("Invalid input. Please answer 'yes' or 'no'.")
+
+
+# ----------------------------------------------------------------------
+# Step 1: dataset
+# ----------------------------------------------------------------------
 def ask_dataset():
     """Asks the user to select a CSV dataset from the datasets folder.
 
     Lists all CSV files found in the 'datasets' folder and prompts the
-    user to choose one by name.
+    user to choose one by its name, including the extension.
 
     Returns:
-        str: Relative path to the selected CSV file, or None if the folder
-            does not exist or contains no CSV files.
+        str: Path to the selected CSV file, or None if the folder does not
+            exist or contains no CSV files.
     """
 
-    datasets_folder = "datasets"
     print("The dataset chosen has to be in the datasets folder. If not, add it.")
 
-    # List all CSV files in the folder
-    if not os.path.exists(datasets_folder):
-        print(f"Folder '{datasets_folder}' not found.")
+    if not os.path.exists(DATASETS_FOLDER):
+        print(f"Folder '{DATASETS_FOLDER}' not found.")
         return None
 
-    dataset_availables = [
-        f for f in os.listdir(datasets_folder) if f.endswith('.csv')
-    ]
+    dataset_availables = []
+    for file_name in sorted(os.listdir(DATASETS_FOLDER)):
+        if file_name.lower().endswith(".csv"):
+            dataset_availables.append(file_name)
 
-    if not dataset_availables:
+    if len(dataset_availables) == 0:
         print("No CSV files found in the datasets folder.")
         return None
 
     print(f"Available datasets: {dataset_availables}")
     while True:
-        dataset_name = input("Which dataset do you want to use? ")
+        dataset_name = input("Which dataset do you want to use (name with the extension)? ").strip()
         if dataset_name in dataset_availables:
-            return os.path.join(datasets_folder, dataset_name)
-        else:
-            print("Invalid input. That dataset is not in the folder.")
+            return os.path.join(DATASETS_FOLDER, dataset_name)
+        print("Invalid input. That dataset is not in the folder.")
 
-#Ask for the model type
+
+# ----------------------------------------------------------------------
+# Step 4: data cleaning
+# ----------------------------------------------------------------------
+def show_full_data(data):
+    """Prints the complete dataset.
+
+    Args:
+        data (pd.DataFrame): Dataset to show.
+    """
+
+    print(data.to_string())
+
+
+def show_categories(data):
+    """Prints the values (categories) that each variable contains.
+
+    For every variable the most frequent values are shown with their
+    counts. Null values are included in the count.
+
+    Args:
+        data (pd.DataFrame): Dataset to inspect.
+    """
+
+    for column in data.columns:
+        counts = data[column].value_counts(dropna=False)
+        print(f"--- {column} ({len(counts)} different values)")
+        print(counts.head(MAX_VALUES_SHOWN).to_string())
+        if len(counts) > MAX_VALUES_SHOWN:
+            print(f"... {len(counts) - MAX_VALUES_SHOWN} more values not shown")
+
+
+def ask_special_na_values(data):
+    """Asks the user for the strings used as null values in the dataset.
+
+    While asking, the user can view the complete data or the categories of
+    each variable to find those values. The user finishes with 'stop'.
+
+    Args:
+        data (pd.DataFrame): Dataset, only used to be shown to the user.
+
+    Returns:
+        list[str]: Special null values provided by the user. Empty if the
+            user gave none.
+    """
+
+    print("Tell me the special NA values that the dataset contains.")
+    print("If you give none, the most common null values will be used.")
+    print("Commands: 'data' shows the complete data, 'categories' shows the")
+    print("categories of each variable and 'stop' finishes.")
+    special_na_list = []
+    while True:
+        answer = input("The special NA (the string or a command): ")
+        if answer == "stop":
+            return special_na_list
+        if answer == "data":
+            show_full_data(data)
+        elif answer == "categories":
+            show_categories(data)
+        elif answer.strip() != "":
+            special_na_list.append(answer)
+
+
+def ask_variable_data_type(variable_name, suggested_type):
+    """Asks the user for the data type of a given variable.
+
+    Prompts until a valid type is entered. Leaving the answer empty keeps
+    the suggested type.
+
+    Args:
+        variable_name (str): Name of the variable being typed.
+        suggested_type (str): Type detected automatically.
+
+    Returns:
+        str: One of 'int', 'float', 'str', 'bool' or 'datetime'.
+    """
+
+    while True:
+        data_type = input(
+            f"Data type of '{variable_name}'? (int, float, str, bool, datetime) "
+            f"[Enter = {suggested_type}]: "
+        ).strip().lower()
+        if data_type == "":
+            return suggested_type
+        if data_type in DATA_TYPES:
+            return data_type
+        print("Invalid input. Please enter 'int', 'float', 'str', 'bool' or 'datetime'.")
+
+
+# ----------------------------------------------------------------------
+# Step 6: target variable and discarded variables
+# ----------------------------------------------------------------------
 def ask_model_type():
     """Asks the user to select the type of model to apply.
 
@@ -47,170 +163,160 @@ def ask_model_type():
     """
 
     while True:
-        model_type = input("Which is the model type? (classification, regression or clustering) ")
+        model_type = input("Which is the model type? (classification, regression or clustering): ").strip().lower()
         if model_type in ["classification", "regression", "clustering"]:
             return model_type
-        else:
-            print("Invalid input. That model type is not implemented.")
+        print("Invalid input. That model type is not implemented.")
 
-#Ask for the target variable 
-def ask_target_variable(variables):
-    """Asks the user to select the target variable from the dataset.
 
-    Displays the available variables and prompts until a valid one is chosen.
+def ask_target_variable(valid_variables):
+    """Asks the user to select the variable to predict.
 
     Args:
-        variables (list[str]): List of variable names in the dataset.
+        valid_variables (list[str]): Variables that can be used as target.
 
     Returns:
         str: Name of the selected target variable.
     """
 
     while True:
-        print(f"Variables of the dataset: {variables}")
-        target = input("Which is the target variable? ")
-        if target in variables:
+        print(f"Variables that can be the target: {valid_variables}")
+        target = input("Which is the target variable? ").strip()
+        if target in valid_variables:
             return target
-        else:
-            print("Invalid input. That variable is not in the dataset.")
+        print("Invalid input. That variable cannot be used as target.")
 
-#Ask if reference value given or not, and if it given which
-def ask_reference_variable(variables):
-    """Asks the user whether a reference variable exists and which one it is.
+
+def ask_reference_variable(valid_variables):
+    """Asks whether a reference variable exists and which one it is.
 
     Used for clustering evaluation. If the user has no reference variable,
-    internal metrics will be used instead.
+    only the internal metrics will be used.
 
     Args:
-        variables (list[str]): List of variable names in the dataset.
+        valid_variables (list[str]): Variables that can be the reference.
 
     Returns:
-        str or None: Name of the reference variable, or None if not provided.
+        str or None: Name of the reference variable, or None if not given.
     """
 
-    while True: 
-        reference_variable = input(f"Do you have the reference variable? (yes, no): ")
-        if(reference_variable == 'yes' or reference_variable == 'no'):
-            break
-
-    if(reference_variable == 'yes'):
-        while True:
-            print(f"Variables of the dataset: {variables}")
-            target = input("Which is the reference variable? ")
-            if target in variables:
-                return target
-            else:
-                print("Invalid input. That variable is not in the dataset.")
-    else:
+    if not ask_yes_no("Do you have a reference variable (real groups) to evaluate the clusters?"):
         return None
 
-# Ask for special Na values
-def ask_for_special_Na_Values():
-    """Asks the user to enter any special strings used as null values.
-
-    Prompts repeatedly until the user types 'stop'.
-
-    Returns:
-        list[str]: List of special null value strings provided by the user.
-    """
-
-    print("Tell me all the speacil NA values that contains the dataset and tell to stop if no more.")
-    scpecial_NA_list = []
     while True:
-            scpecial_NA = input("The special NA (the string or stop): ")
-            if scpecial_NA == "stop":
-                return scpecial_NA_list
-            else:
-                scpecial_NA_list.append(scpecial_NA)
-    
+        print(f"Variables that can be the reference: {valid_variables}")
+        reference = input("Which is the reference variable? ").strip()
+        if reference in valid_variables:
+            return reference
+        print("Invalid input. That variable cannot be used as reference.")
 
-#Ask for the data type of the variable
-def ask_variable_data_type(variable_name):
-    """Asks the user for the data type of a given variable.
 
-    Prompts until a valid type is entered.
+def ask_variables_removed(variables):
+    """Asks the user which variables to discard before the analysis.
+
+    The user writes one variable name each time and leaves it empty to stop.
 
     Args:
-        variable_name (str): Name of the variable being typed.
+        variables (list[str]): Variables that can be discarded (the target
+            is not included).
 
     Returns:
-        str: One of 'int', 'float', 'str', 'bool' or 'datetime'.
+        list[str]: Names of the variables to discard.
     """
 
+    print("Variables to discard before the statistical analysis.")
+    print(f"Variables: {variables}")
+    print("Write the name of one variable each time, leave it empty to stop.")
+    removed = []
     while True:
-        data_type = input(f"What is the data type of the variable '{variable_name}'? (int, float, str, bool, datetime): ")
-        if data_type in ['int', 'float', 'str', 'bool', 'datetime']:
-            return data_type
+        name = input("Variable to discard: ").strip()
+        if name == "":
+            return removed
+        if name not in variables:
+            print("Invalid input. That variable is not available.")
+        elif name in removed:
+            print("That variable was already selected.")
         else:
-            print("Invalid input. Please enter 'int', 'float', 'str', 'bool', or 'datetime'.")
+            removed.append(name)
 
-#Ask for which variables to remove
-def ask_variables_removed(data, target):
-    """Asks the user which variables to remove before the analysis.
 
-    Iterates over all variables except the target and asks for each one.
-
-    Args:
-        data (pd.DataFrame): The full dataset.
-        target (str): Name of the target variable, which is excluded
-            from the selection.
+# ----------------------------------------------------------------------
+# Step 8: predictor selection
+# ----------------------------------------------------------------------
+def ask_predictor_selection_method():
+    """Asks how the predictive variables are going to be selected.
 
     Returns:
-        list[str]: List of variable names to remove.
+        str: 'backward' to use the backward elimination method
+            automatically, or 'manual' to choose the variables on the console.
     """
 
-    variables_removed = []
-    variables_available = data.columns.drop(target)
-    for variable in variables_available:
-        while True:
-            removed = input(f"Do you have the want to remove the variable {variable}? (yes, no): ")
-            if(removed == 'yes' or removed == 'no'):
-                break
-        if(removed):
-            variables_removed.append(variable)
+    print("Predictive variables selection:")
+    print("  backward -> automatic, backward elimination method (p-value 0.05)")
+    print("  manual   -> you choose on the console the variables to use or to remove")
+    while True:
+        answer = input("Which method do you want? (backward, manual): ").strip().lower()
+        if answer in ["backward", "manual"]:
+            return answer
+        print("Invalid input. Please enter 'backward' or 'manual'.")
 
-    return variables_removed
 
-#Ask for the predictive variables
-def ask_variables_predictive(data, target):
-    """Asks the user which variables to use as predictors.
-
-    Iterates over all variables except the target and asks for each one.
-
-    Args:
-        data (pd.DataFrame): The full dataset.
-        target (str): Name of the target variable, which is excluded
-            from the selection.
+def ask_manual_selection_mode():
+    """Asks whether the user writes the variables to use or to remove.
 
     Returns:
-        list[str]: List of variable names selected as predictors.
-    """
-
-    variables_predictive= []
-    
-    variables_available = data.columns.drop(target)
-    for variable in variables_available:
-        while True:
-            removed = input(f"Do you have the want to use the variable {variable} for predicting? (yes, no): ")
-            if(removed == 'yes' or removed == 'no'):
-                break
-        if(removed == 'yes'):
-            variables_predictive.append(variable)
-    
-    return variables_predictive
-
-# Ask if use the automatic selection of predictive values or manual selection
-
-def ask_method_predictive_selection():
-    """Asks the user whether to use backward stepwise selection or manual selection.
-
-    Returns:
-        bool: True if backward stepwise selection, False if manual.
+        str: 'use' or 'remove'.
     """
 
     while True:
-        answer = input("Do you want to select the predictive variables by the Backward stepwise selection? If no they will be imputed manually (yes, no): ")
-        if(answer == 'yes'):
-            return True
-        if(answer == 'no'):
-            return False
+        answer = input("Do you want to write the variables to use or to remove? (use, remove): ").strip().lower()
+        if answer in ["use", "remove"]:
+            return answer
+        print("Invalid input. Please enter 'use' or 'remove'.")
+
+
+def ask_variable_names(variables, action):
+    """Asks the user for variable names, one each time.
+
+    The user leaves the answer empty to stop.
+
+    Args:
+        variables (list[str]): Variables that can be chosen.
+        action (str): Word shown in the prompt, 'use' or 'remove'.
+
+    Returns:
+        list[str]: Names of the chosen variables (can be empty).
+    """
+
+    print(f"Variables: {variables}")
+    print(f"Write the name of one variable to {action} each time, leave it empty to stop.")
+    chosen = []
+    counter = 1
+    while True:
+        name = input(f"Variable to {action} {counter}: ").strip()
+        if name == "":
+            return chosen
+        if name not in variables:
+            print("Invalid input. That variable is not available.")
+        elif name in chosen:
+            print("That variable was already selected.")
+        else:
+            chosen.append(name)
+            counter = counter + 1
+
+
+# ----------------------------------------------------------------------
+# Step 10: clustering
+# ----------------------------------------------------------------------
+def ask_continue_clustering(hopkins_value):
+    """Asks whether to continue when the data has no clustering tendency.
+
+    Args:
+        hopkins_value (float): Value of the Hopkins statistic.
+
+    Returns:
+        bool: True if the user wants to continue with the clustering.
+    """
+
+    print(f"The Hopkins statistic is {hopkins_value:.3f}: the data has no clear clustering tendency.")
+    return ask_yes_no("Do you want to continue with the clustering anyway?")

@@ -7,9 +7,14 @@ scikit-learn==1.9.0
 imbalanced-learn==0.14.1
 lightgbm==4.6.0
 MissForest==4.2.3
+xgboost==3.4.1
 
 # Statistics
 scipy==1.18.0
+statsmodels==0.15.0
+
+# Interpretability
+shap==0.54.1
 
 # Visualization
 matplotlib==3.11.0

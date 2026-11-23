@@ -1,0 +1,138 @@
+
+============================================
+AUTOMATIC INITIAL DATA ANALYSIS - NEW RUN
+Dataset: Mall_Customers.csv
+Date: 2026-11-23 09:37:41
+The dataset was read: 200 rows and 5 columns.
+
+********************************************
+Step 3: initial analysis
+********************************************
+Number of variables: 5
+Sample size (number of observations): 200
+Initial format of the variables:
+CustomerID                int64
+Gender                      str
+Age                       int64
+Annual Income (k$)        int64
+Spending Score (1-100)    int64
+Missing values per variable (before the cleaning):
+CustomerID                0
+Gender                    0
+Age                       0
+Annual Income (k$)        0
+Spending Score (1-100)    0
+
+********************************************
+Step 4: data cleaning
+********************************************
+--- Marking the null values...
+No null values given. The most common ones are used: ['?', '-', '--', '...', 'missing', 'unknown', 'undefined', 'not available', 'not applicable', 'no data', 'blank', 'N/D', 'NR', 'SD', 'SIN DATO', '-999', '-9999', '999', '9999', '99999']
+--- Duplicated rows removed: 0. New shape: (200, 5)
+--- Updating the data types of the variables...
+New data types of the variables:
+CustomerID                int
+Gender                    str
+Age                       int
+Annual Income (k$)        int
+Spending Score (1-100)    int
+Variable formats in memory:
+CustomerID                 int64
+Gender                    object
+Age                        int64
+Annual Income (k$)         int64
+Spending Score (1-100)     int64
+
+********************************************
+Step 5: null values handling
+********************************************
+The dataset has no null values. Nothing to impute.
+Null values left in the dataset: 0
+
+********************************************
+Step 6: target variable definition
+********************************************
+Model type selected: clustering
+Reference variable selected: None
+Variables discarded: []
+Dataset shape after discarding variables: (200, 5)
+
+********************************************
+Step 7: correlation analysis and statistical graphs
+********************************************
+No categorical variable pairs found for the Chi-square test.
+Correlation matrix:
+                        CustomerID       Age  Annual Income (k$)  Spending Score (1-100)
+CustomerID                1.000000 -0.026763            0.977548                0.013835
+Age                      -0.026763  1.000000           -0.012398               -0.327227
+Annual Income (k$)        0.977548 -0.012398            1.000000                0.009903
+Spending Score (1-100)    0.013835 -0.327227            0.009903                1.000000
+--- Detecting and removing outliers with Isolation Forest...
+Outliers detected and removed: 10 of 200 rows.
+Dataset shape after removing the outliers: (190, 5)
+
+********************************************
+Step 8: predictive variables selection
+********************************************
+Selection method: manual
+Variables to use: ['Annual Income (k$)', 'Spending Score (1-100)']
+Predictors selected: ['Annual Income (k$)', 'Spending Score (1-100)']
+Dataset after the variable selection saved with shape (190, 2).
+
+********************************************
+Step 9: data preparation for the models
+********************************************
+Encoding of the categorical variables:
+  No categorical variables to encode.
+Data for the clustering: (190, 2)
+
+********************************************
+Steps 10 and 11: models creation and comparison
+********************************************
+Problem type: clustering
+Hopkins statistic: 0.6944 -> weak clustering tendency (close to a random distribution)
+K-Means: 5 clusters (elbow method).
+Gaussian Mixture: 4 components (BIC method).
+DBSCAN: eps = 0.2779, min_samples = 4.
+BIRCH: 5 clusters (same number as K-Means).
+Comparison of the clustering models:
+                  Clusters  Noise points  Silhouette  Calinski-Harabasz  Davies-Bouldin
+K-Means                  5             0      0.5568           243.9249          0.5715
+DBSCAN                   3            11      0.4873           145.4187          0.6339
+BIRCH                    5             0      0.4832           208.3242          0.6724
+Gaussian Mixture         4             0      0.4655           150.4491          0.9669
+Best model: K-Means
+
+********************************************
+Step 12: interpretability with SHAP
+********************************************
+Decision tree trained to explain the clusters. Agreement with the clusters: 1.0000
+Clustering has no target: SHAP explains a decision tree trained to predict the cluster.
+SHAP values calculated for 190 rows.
+Mean absolute SHAP value (class Cluster 0):
+Annual Income (k$)        0.3898
+Spending Score (1-100)    0.1062
+Force plot (class Cluster 0) saved as shap_force_class_Cluster_0.html
+Mean absolute SHAP value (class Cluster 1):
+Spending Score (1-100)    0.2294
+Annual Income (k$)        0.2151
+Force plot (class Cluster 1) saved as shap_force_class_Cluster_1.html
+Mean absolute SHAP value (class Cluster 2):
+Annual Income (k$)        0.1622
+Spending Score (1-100)    0.1014
+Force plot (class Cluster 2) saved as shap_force_class_Cluster_2.html
+Mean absolute SHAP value (class Cluster 3):
+Spending Score (1-100)    0.1842
+Annual Income (k$)        0.1841
+Force plot (class Cluster 3) saved as shap_force_class_Cluster_3.html
+Mean absolute SHAP value (class Cluster 4):
+Annual Income (k$)        0.1616
+Spending Score (1-100)    0.1052
+Force plot (class Cluster 4) saved as shap_force_class_Cluster_4.html
+Rows chosen randomly for the waterfall graphs: [16, 82, 123, 144, 189]
+
+********************************************
+Step 13: report
+********************************************
+The report, the graphs and the csv are in: c:\Users\User\OneDrive\Escritorio\Portafolio_Proyects\Automatic-Initial-Data-Analysis\outputs/Mall_Customers
+Report document: c:\Users\User\OneDrive\Escritorio\Portafolio_Proyects\Automatic-Initial-Data-Analysis\outputs/Mall_Customers/Report.txt

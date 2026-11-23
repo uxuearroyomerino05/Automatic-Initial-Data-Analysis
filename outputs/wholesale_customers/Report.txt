@@ -1,0 +1,158 @@
+
+============================================
+AUTOMATIC INITIAL DATA ANALYSIS - NEW RUN
+Dataset: wholesale_customers.csv
+Date: 2026-11-23 09:34:32
+The dataset was read: 440 rows and 8 columns.
+
+********************************************
+Step 3: initial analysis
+********************************************
+Number of variables: 8
+Sample size (number of observations): 440
+Initial format of the variables:
+Channel             int64
+Region              int64
+Fresh               int64
+Milk                int64
+Grocery             int64
+Frozen              int64
+Detergents_Paper    int64
+Delicassen          int64
+Missing values per variable (before the cleaning):
+Channel             0
+Region              0
+Fresh               0
+Milk                0
+Grocery             0
+Frozen              0
+Detergents_Paper    0
+Delicassen          0
+
+********************************************
+Step 4: data cleaning
+********************************************
+--- Marking the null values...
+No null values given. The most common ones are used: ['?', '-', '--', '...', 'missing', 'unknown', 'undefined', 'not available', 'not applicable', 'no data', 'blank', 'N/D', 'NR', 'SD', 'SIN DATO', '-999', '-9999', '999', '9999', '99999']
+--- Duplicated rows removed: 0. New shape: (440, 8)
+--- Updating the data types of the variables...
+New data types of the variables:
+Channel             int
+Region              int
+Fresh               int
+Milk                int
+Grocery             int
+Frozen              int
+Detergents_Paper    int
+Delicassen          int
+Variable formats in memory:
+Channel             int64
+Region              int64
+Fresh               int64
+Milk                int64
+Grocery             int64
+Frozen              int64
+Detergents_Paper    int64
+Delicassen          int64
+
+********************************************
+Step 5: null values handling
+********************************************
+The dataset has no null values. Nothing to impute.
+Null values left in the dataset: 0
+
+********************************************
+Step 6: target variable definition
+********************************************
+Model type selected: clustering
+Reference variable selected: Channel
+Variables discarded: []
+Dataset shape after discarding variables: (440, 8)
+
+********************************************
+Step 7: correlation analysis and statistical graphs
+********************************************
+No categorical variable pairs found for the Chi-square test.
+Correlation matrix:
+                   Channel    Region     Fresh      Milk   Grocery    Frozen  Detergents_Paper  Delicassen
+Channel           1.000000  0.062028 -0.169172  0.460720  0.608792 -0.202046          0.636026    0.056011
+Region            0.062028  1.000000  0.055287  0.032288  0.007696 -0.021044         -0.001483    0.045212
+Fresh            -0.169172  0.055287  1.000000  0.100510 -0.011854  0.345881         -0.101953    0.244690
+Milk              0.460720  0.032288  0.100510  1.000000  0.728335  0.123994          0.661816    0.406368
+Grocery           0.608792  0.007696 -0.011854  0.728335  1.000000 -0.040193          0.924641    0.205497
+Frozen           -0.202046 -0.021044  0.345881  0.123994 -0.040193  1.000000         -0.131525    0.390947
+Detergents_Paper  0.636026 -0.001483 -0.101953  0.661816  0.924641 -0.131525          1.000000    0.069291
+Delicassen        0.056011  0.045212  0.244690  0.406368  0.205497  0.390947          0.069291    1.000000
+--- Detecting and removing outliers with Isolation Forest...
+Outliers detected and removed: 22 of 440 rows.
+Dataset shape after removing the outliers: (418, 8)
+
+********************************************
+Step 8: predictive variables selection
+********************************************
+Selection method: backward
+p-value for the backward elimination: 0.05
+Removed 'Delicassen' (p-value = 0.4616).
+Removed 'Frozen' (p-value = 0.1281).
+Removed 'Fresh' (p-value = 0.1478).
+Removed 'Milk' (p-value = 0.1036).
+Removed 'Region' (p-value = 0.0711).
+p-values of the last fitted model:
+Grocery             0.0002
+Detergents_Paper    0.0000
+Predictors selected: ['Grocery', 'Detergents_Paper']
+Dataset after the variable selection saved with shape (418, 3).
+
+********************************************
+Step 9: data preparation for the models
+********************************************
+Encoding of the categorical variables:
+  No categorical variables to encode.
+Data for the clustering: (418, 2)
+
+********************************************
+Steps 10 and 11: models creation and comparison
+********************************************
+Problem type: clustering
+Hopkins statistic: 0.9106 -> clear clustering tendency (clusters are very likely to exist)
+K-Means: 4 clusters (elbow method).
+Gaussian Mixture: 5 components (BIC method).
+DBSCAN: eps = 0.2549, min_samples = 4.
+BIRCH: 4 clusters (same number as K-Means).
+Comparison of the clustering models:
+                  Clusters  Noise points  Silhouette  Calinski-Harabasz  Davies-Bouldin  Adjusted Rand Index  Normalized Mutual Info
+K-Means                  4             0      0.6004          1013.6937          0.6967               0.5926                  0.4528
+BIRCH                    4             0      0.6353           559.9833          0.5057               0.5289                  0.4147
+Gaussian Mixture         5             0      0.3342           410.4490          1.1551               0.2788                  0.3414
+DBSCAN                   2            33      0.4324            11.1925          0.5420               0.1591                  0.1500
+Best model: K-Means
+
+********************************************
+Step 12: interpretability with SHAP
+********************************************
+Decision tree trained to explain the clusters. Agreement with the clusters: 1.0000
+Clustering has no target: SHAP explains a decision tree trained to predict the cluster.
+SHAP values calculated for 200 rows.
+Mean absolute SHAP value (class Cluster 0):
+Detergents_Paper    0.3094
+Grocery             0.1768
+Force plot (class Cluster 0) saved as shap_force_class_Cluster_0.html
+Mean absolute SHAP value (class Cluster 1):
+Detergents_Paper    0.2532
+Grocery             0.1594
+Force plot (class Cluster 1) saved as shap_force_class_Cluster_1.html
+Mean absolute SHAP value (class Cluster 2):
+Detergents_Paper    0.0647
+Grocery             0.0260
+Force plot (class Cluster 2) saved as shap_force_class_Cluster_2.html
+Mean absolute SHAP value (class Cluster 3):
+Detergents_Paper    0.2282
+Grocery             0.0388
+Force plot (class Cluster 3) saved as shap_force_class_Cluster_3.html
+Rows chosen randomly for the waterfall graphs: [17, 86, 87, 129, 152]
+
+********************************************
+Step 13: report
+********************************************
+The report, the graphs and the csv are in: c:\Users\User\OneDrive\Escritorio\Portafolio_Proyects\Automatic-Initial-Data-Analysis\outputs/wholesale_customers
+Report document: c:\Users\User\OneDrive\Escritorio\Portafolio_Proyects\Automatic-Initial-Data-Analysis\outputs/wholesale_customers/Report.txt

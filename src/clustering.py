@@ -1,147 +1,361 @@
-import numpy as np
+import warnings
 
-from sklearn.metrics import adjusted_rand_score, silhouette_score, calinski_harabasz_score, davies_bouldin_score, normalized_mutual_info_score
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from sklearn.cluster import DBSCAN, Birch, KMeans
+from sklearn.metrics import (
+    adjusted_rand_score,
+    calinski_harabasz_score,
+    davies_bouldin_score,
+    normalized_mutual_info_score,
+    silhouette_score,
+)
 from sklearn.mixture import GaussianMixture
-from sklearn.preprocessing import LabelEncoder
 from sklearn.neighbors import NearestNeighbors
+from sklearn.preprocessing import RobustScaler
 from sklearn.utils import resample
 
+from console import ask_continue_clustering
+from fields import log, log_table, save_image
 
-def compare_dataframes_clustering(df1, df2, reference_variable=None):
-    """Compares two datasets using Gaussian Mixture Model clustering.
-
-    Finds the optimal number of clusters for each dataset using BIC, fits
-    a GMM and compares results. If a reference variable is provided, uses
-    external metrics (ARI and NMI). Otherwise uses internal metrics
-    (Silhouette, Calinski-Harabasz and Davies-Bouldin).
-
-    Args:
-        df1 (pd.DataFrame): First dataset to compare.
-        df2 (pd.DataFrame): Second dataset to compare.
-        reference_variable (str, optional): Column name to use as ground
-            truth for external metrics. Defaults to None.
-
-    Returns:
-        pd.DataFrame: The dataset with the best clustering performance,
-            or None if both perform equally across all metrics.
-    """
-    
-    #--------- df1
-    #---- BIC
-    # range of k to test
-    k_range = range(2, 11)
-    bic = []
-    # Calculate the Bayesian Information Criterion (BIC) for each k
-    for k in k_range:
-        gmm1 = GaussianMixture(n_components=k, random_state=42, n_init=10)
-        gmm1.fit(df1)
-        bic.append(gmm1.bic(df1))
-    best_k = np.argmin(bic) + 2
-    #---- Model
-    gmm1 = GaussianMixture(n_components=best_k, random_state=42, n_init=10)
-    gmm1.fit(df1)
-
-    #--------- df2
-    #---- BIC
-    bic = []
-    # Calculate the Bayesian Information Criterion (BIC) for each k
-    for k in k_range:
-        gmm2 = GaussianMixture(n_components=k, random_state=42, n_init=10)
-        gmm2.fit(df2)
-        bic.append(gmm2.bic(df2))
-    best_k = np.argmin(bic) + 2
-    #---- Model
-    gmm2 = GaussianMixture(n_components=best_k, random_state=42, n_init=10)
-    gmm2.fit(df2)
-
-    #--------- Compare the two models
-
-    #Labels for df1 and df2
-    labels1 = gmm1.predict(df1)
-    labels2 = gmm2.predict(df2) 
-    
-    if reference_variable:
-        #Encode the reference variable
-        y_encoded1 = LabelEncoder().fit_transform(df1[reference_variable])
-        y_encoded2 = LabelEncoder().fit_transform(df2[reference_variable])
-
-        # Calculate external clustering metrics (Adjusted Rand Index and Normalized Mutual Information)
-        ari_score1 = adjusted_rand_score(y_encoded1, labels1)
-        nmi_score1 = normalized_mutual_info_score(y_encoded1, labels1)
-        ari_score2 = adjusted_rand_score(y_encoded2, labels2)
-        nmi_score2 = normalized_mutual_info_score(y_encoded2, labels2)
-
-        #Compare the two models
-        if ari_score1 > ari_score2:
-            return df1
-        elif ari_score2 > ari_score1:
-            return df2
-        else:
-            if nmi_score1 > nmi_score2:
-                return df1
-            elif nmi_score2 > nmi_score1:
-                return df2
-
-    else:
-        s_score1 = silhouette_score(df1, labels1, max_samples=2000)
-        ch_score1 = calinski_harabasz_score(df1, labels1)
-        db_score1 = davies_bouldin_score(df1, labels1)
-        s_score2 = silhouette_score(df2, labels2, max_samples=2000)
-        ch_score2 = calinski_harabasz_score(df2, labels2)
-        db_score2 = davies_bouldin_score(df2, labels2)
-
-        #Compare the two models
-        if s_score1 > s_score2:
-            return df1
-        elif s_score2 > s_score1:
-            return df2
-        else:
-            if ch_score1 > ch_score2:
-                return df1
-            elif ch_score2 > ch_score1:
-                return df2
-            else:
-                if db_score1 < db_score2:
-                    return df1
-                elif db_score2 < db_score1:
-                    return df2
-
-    return None
+RANDOM_STATE = 42
+MIN_CLUSTERS = 2
+MAX_CLUSTERS = 10
+HOPKINS_LIMIT = 0.5
+MAX_SILHOUETTE_SAMPLES = 5000
+DBSCAN_EPS_PERCENTILE = 90
 
 
+# ----------------------------------------------------------------------
+# Hopkins statistic
+# ----------------------------------------------------------------------
 def hopkins_statistic(data):
     """Calculates the Hopkins statistic to measure clustering tendency.
 
     Compares distances between randomly generated points and their nearest
     neighbours in the dataset against distances between actual data points
     and their nearest neighbours. A value close to 1 indicates high
-    clustering tendency; a value near 0.5 suggests uniform distribution.
+    clustering tendency; a value near 0.5 suggests a random distribution
+    and a value near 0 a regular distribution.
 
     Args:
-        data (pd.DataFrame or np.ndarray): Dataset to evaluate. Must be
-            2-dimensional with no missing values.
+        data (np.ndarray): Dataset to evaluate. Must be 2-dimensional with
+            no missing values.
 
     Returns:
         float: Hopkins statistic value between 0 and 1.
     """
-    
+
     n_samples, n_features = data.shape
-    m = int(0.1 * n_samples) if n_samples > 1000 else int(0.2 * n_samples)
-    min_vals = data.min(axis=0)
-    max_vals = data.max(axis=0)
-    synthetic_samples = np.random.uniform(min_vals, max_vals, (m, n_features))
-    actual_samples = resample(data, n_samples=m, replace=False, random_state=42)
-    nn = NearestNeighbors(n_neighbors=1, algorithm='auto')
-    nn.fit(data)
-    distances_u = nn.kneighbors(synthetic_samples)[0][:, 0]
-    nn_w = NearestNeighbors(n_neighbors=2, algorithm='auto')
-    nn_w.fit(data)
-    distances_w = nn_w.kneighbors(actual_samples)[0][:, 1]
-    numerator = np.sum(distances_u)
-    denominator = np.sum(distances_u) + np.sum(distances_w)
+    if n_samples > 1000:
+        m = int(0.1 * n_samples)
+    else:
+        m = int(0.2 * n_samples)
+    m = max(1, min(m, n_samples - 1))
 
-    if denominator == 0:
+    generator = np.random.RandomState(RANDOM_STATE)
+    min_values = data.min(axis=0)
+    max_values = data.max(axis=0)
+    synthetic_samples = generator.uniform(min_values, max_values, (m, n_features))
+    actual_samples = resample(data, n_samples=m, replace=False, random_state=RANDOM_STATE)
+
+    neighbors = NearestNeighbors(n_neighbors=2)
+    neighbors.fit(data)
+    distances_u = neighbors.kneighbors(synthetic_samples, n_neighbors=1)[0][:, 0]
+    distances_w = neighbors.kneighbors(actual_samples, n_neighbors=2)[0][:, 1]
+
+    total = np.sum(distances_u) + np.sum(distances_w)
+    if total == 0:
         return 0.5
+    return float(np.sum(distances_u) / total)
 
-    H = numerator / denominator
-    return H
+
+def describe_hopkins(value):
+    """Explains the value of the Hopkins statistic.
+
+    Args:
+        value (float): Hopkins statistic.
+
+    Returns:
+        str: Interpretation of the value.
+    """
+
+    if value >= 0.75:
+        return "clear clustering tendency (clusters are very likely to exist)"
+    if value >= HOPKINS_LIMIT:
+        return "weak clustering tendency (close to a random distribution)"
+    return "no clustering tendency (regularly distributed data)"
+
+
+# ----------------------------------------------------------------------
+# Number of clusters
+# ----------------------------------------------------------------------
+def find_elbow(k_values, inertias):
+    """Finds the elbow of the inertia curve.
+
+    The elbow is the point of the curve that is farthest from the straight
+    line that joins its first and last points.
+
+    Args:
+        k_values (list[int]): Numbers of clusters tested.
+        inertias (list[float]): Inertia of each number of clusters.
+
+    Returns:
+        int: Number of clusters at the elbow.
+    """
+
+    x = np.array(k_values, dtype=float)
+    y = np.array(inertias, dtype=float)
+    if y.max() == y.min():
+        return int(k_values[0])
+    x_norm = (x - x.min()) / (x.max() - x.min())
+    y_norm = (y - y.min()) / (y.max() - y.min())
+    line = y_norm[0] + (y_norm[-1] - y_norm[0]) * x_norm
+    distances = line - y_norm
+    return int(k_values[int(np.argmax(distances))])
+
+
+def get_k_range(n_samples):
+    """Gives the numbers of clusters to test.
+
+    Args:
+        n_samples (int): Number of rows of the dataset.
+
+    Returns:
+        list[int]: Numbers of clusters from 2 to 10 (limited by the rows).
+    """
+
+    maximum = min(MAX_CLUSTERS, n_samples - 1)
+    return list(range(MIN_CLUSTERS, maximum + 1))
+
+
+def kmeans_elbow(X):
+    """Chooses the number of clusters of K-Means with the elbow method.
+
+    Saves the elbow graph in the results folder.
+
+    Args:
+        X (np.ndarray): Scaled data.
+
+    Returns:
+        int: Number of clusters.
+    """
+
+    k_values = get_k_range(len(X))
+    inertias = []
+    for k in k_values:
+        model = KMeans(n_clusters=k, random_state=RANDOM_STATE, n_init=10)
+        model.fit(X)
+        inertias.append(float(model.inertia_))
+    best_k = find_elbow(k_values, inertias)
+
+    fig, ax = plt.subplots(figsize=(7, 4))
+    ax.plot(k_values, inertias, marker="o")
+    ax.axvline(best_k, color="red", linestyle="--", label=f"Elbow: k = {best_k}")
+    ax.set_xlabel("Number of clusters")
+    ax.set_ylabel("Inertia")
+    ax.set_title("K-Means elbow method")
+    ax.legend()
+    save_image(fig, "kmeans_elbow.png")
+    plt.close(fig)
+    return best_k
+
+
+def gmm_bic(X):
+    """Chooses the number of components of the Gaussian Mixture with BIC.
+
+    The number with the lowest Bayesian Information Criterion is chosen.
+    Saves the BIC graph in the results folder.
+
+    Args:
+        X (np.ndarray): Scaled data.
+
+    Returns:
+        int: Number of components.
+    """
+
+    k_values = get_k_range(len(X))
+    bic_values = []
+    for k in k_values:
+        model = GaussianMixture(n_components=k, random_state=RANDOM_STATE, n_init=3)
+        model.fit(X)
+        bic_values.append(float(model.bic(X)))
+    best_k = k_values[int(np.argmin(bic_values))]
+
+    fig, ax = plt.subplots(figsize=(7, 4))
+    ax.plot(k_values, bic_values, marker="o")
+    ax.axvline(best_k, color="red", linestyle="--", label=f"Lowest BIC: k = {best_k}")
+    ax.set_xlabel("Number of components")
+    ax.set_ylabel("BIC")
+    ax.set_title("Gaussian Mixture BIC method")
+    ax.legend()
+    save_image(fig, "gmm_bic.png")
+    plt.close(fig)
+    return best_k
+
+
+def estimate_dbscan_parameters(X):
+    """Estimates the parameters of DBSCAN.
+
+    min_samples is twice the number of variables (at least 4) and eps is
+    the 90th percentile of the distance to the min_samples-th neighbour.
+
+    Args:
+        X (np.ndarray): Scaled data.
+
+    Returns:
+        tuple: (eps, min_samples).
+    """
+
+    min_samples = max(4, 2 * X.shape[1])
+    min_samples = min(min_samples, len(X) - 1)
+    neighbors = NearestNeighbors(n_neighbors=min_samples)
+    neighbors.fit(X)
+    distances = neighbors.kneighbors(X)[0][:, -1]
+    eps = float(np.percentile(distances, DBSCAN_EPS_PERCENTILE))
+    if eps <= 0:
+        eps = 1e-6
+    return eps, min_samples
+
+
+# ----------------------------------------------------------------------
+# Metrics
+# ----------------------------------------------------------------------
+def evaluate_clustering(X, labels, reference):
+    """Calculates the internal and external metrics of a clustering.
+
+    Internal: Silhouette, Calinski-Harabasz and Davies-Bouldin (the noise
+    points of DBSCAN are not used). External, only with a reference
+    variable: Adjusted Rand Index and Normalized Mutual Information.
+
+    Args:
+        X (np.ndarray): Scaled data.
+        labels (np.ndarray): Cluster of each row (-1 is noise).
+        reference (np.ndarray or None): Real groups.
+
+    Returns:
+        dict: Value of each metric.
+    """
+
+    valid = labels != -1
+    n_clusters = len(np.unique(labels[valid]))
+    metrics = {
+        "Clusters": n_clusters,
+        "Noise points": int((~valid).sum()),
+        "Silhouette": np.nan,
+        "Calinski-Harabasz": np.nan,
+        "Davies-Bouldin": np.nan,
+    }
+
+    if n_clusters >= 2 and valid.sum() > n_clusters:
+        X_valid = X[valid]
+        labels_valid = labels[valid]
+        sample_size = None
+        if len(X_valid) > MAX_SILHOUETTE_SAMPLES:
+            sample_size = MAX_SILHOUETTE_SAMPLES
+        metrics["Silhouette"] = silhouette_score(
+            X_valid, labels_valid, sample_size=sample_size, random_state=RANDOM_STATE
+        )
+        metrics["Calinski-Harabasz"] = calinski_harabasz_score(X_valid, labels_valid)
+        metrics["Davies-Bouldin"] = davies_bouldin_score(X_valid, labels_valid)
+
+    if reference is not None:
+        metrics["Adjusted Rand Index"] = adjusted_rand_score(reference, labels)
+        metrics["Normalized Mutual Info"] = normalized_mutual_info_score(reference, labels)
+    return metrics
+
+
+# ----------------------------------------------------------------------
+# Step 10 and 11
+# ----------------------------------------------------------------------
+def run_clustering(prepared):
+    """Checks the clustering tendency, creates the models and compares them.
+
+    First the Hopkins statistic is calculated. Then BIRCH, DBSCAN, K-Means
+    (number of clusters with the elbow method) and Gaussian Mixture (number
+    of components with BIC) are trained. The distance based algorithms work
+    with the data scaled with RobustScaler. The best model is chosen with
+    Adjusted Rand Index and Normalized Mutual Information if there is a
+    reference variable, otherwise with Silhouette, Calinski-Harabasz and
+    Davies-Bouldin.
+
+    Args:
+        prepared (dict): Data prepared in step 9.
+
+    Returns:
+        dict: 'models', 'labels' (cluster of each row for every model),
+            'metrics' (DataFrame), 'best_name', 'best_model' and
+            'best_labels'. Returns None if the user stops after the
+            Hopkins test.
+    """
+
+    X_all = prepared["X_all"]
+    X = RobustScaler().fit_transform(X_all)
+    reference = None
+    if prepared["reference"] is not None:
+        reference = prepared["reference"].to_numpy()
+
+    # ----------- Hopkins statistic
+    hopkins = hopkins_statistic(X)
+    log(f"Hopkins statistic: {hopkins:.4f} -> {describe_hopkins(hopkins)}")
+    if hopkins < HOPKINS_LIMIT:
+        if not ask_continue_clustering(hopkins):
+            log("The clustering was stopped by the user.")
+            return None
+
+    # ----------- Models
+    n_kmeans = kmeans_elbow(X)
+    log(f"K-Means: {n_kmeans} clusters (elbow method).")
+    n_gmm = gmm_bic(X)
+    log(f"Gaussian Mixture: {n_gmm} components (BIC method).")
+    eps, min_samples = estimate_dbscan_parameters(X)
+    log(f"DBSCAN: eps = {eps:.4f}, min_samples = {min_samples}.")
+    log(f"BIRCH: {n_kmeans} clusters (same number as K-Means).")
+
+    models = {}
+    models["BIRCH"] = Birch(n_clusters=n_kmeans)
+    models["DBSCAN"] = DBSCAN(eps=eps, min_samples=min_samples)
+    models["K-Means"] = KMeans(n_clusters=n_kmeans, random_state=RANDOM_STATE, n_init=10)
+    models["Gaussian Mixture"] = GaussianMixture(n_components=n_gmm, random_state=RANDOM_STATE, n_init=3)
+
+    trained = {}
+    all_labels = {}
+    rows = {}
+    for name, model in models.items():
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                labels = np.asarray(model.fit_predict(X))
+        except Exception as error:
+            log(f"{name} could not be trained: {error}")
+            continue
+        trained[name] = model
+        all_labels[name] = labels
+        rows[name] = evaluate_clustering(X, labels, reference)
+
+    if len(rows) == 0:
+        return {"models": {}, "labels": {}, "metrics": pd.DataFrame(), "best_name": None,
+                "best_model": None, "best_labels": None}
+
+    metrics = pd.DataFrame(rows).T
+    metrics["Clusters"] = metrics["Clusters"].astype(int)
+    metrics["Noise points"] = metrics["Noise points"].astype(int)
+    if reference is not None:
+        order = ["Adjusted Rand Index", "Normalized Mutual Info", "Silhouette"]
+        ascending = [False, False, False]
+    else:
+        order = ["Silhouette", "Calinski-Harabasz", "Davies-Bouldin"]
+        ascending = [False, False, True]
+    metrics = metrics.sort_values(by=order, ascending=ascending)
+    log_table("Comparison of the clustering models:", metrics.round(4))
+
+    best_name = metrics.index[0]
+    return {
+        "models": trained,
+        "labels": all_labels,
+        "metrics": metrics,
+        "best_name": best_name,
+        "best_model": trained[best_name],
+        "best_labels": all_labels[best_name],
+    }

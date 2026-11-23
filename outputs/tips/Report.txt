@@ -1,0 +1,144 @@
+
+============================================
+AUTOMATIC INITIAL DATA ANALYSIS - NEW RUN
+Dataset: tips.csv
+Date: 2026-11-23 09:45:42
+The dataset was read: 244 rows and 7 columns.
+
+********************************************
+Step 3: initial analysis
+********************************************
+Number of variables: 7
+Sample size (number of observations): 244
+Initial format of the variables:
+total_bill    float64
+tip           float64
+sex               str
+smoker            str
+day               str
+time              str
+size            int64
+Missing values per variable (before the cleaning):
+total_bill    0
+tip           0
+sex           0
+smoker        0
+day           0
+time          0
+size          0
+
+********************************************
+Step 4: data cleaning
+********************************************
+--- Marking the null values...
+No null values given. The most common ones are used: ['?', '-', '--', '...', 'missing', 'unknown', 'undefined', 'not available', 'not applicable', 'no data', 'blank', 'N/D', 'NR', 'SD', 'SIN DATO', '-999', '-9999', '999', '9999', '99999']
+--- Duplicated rows removed: 1. New shape: (243, 7)
+--- Updating the data types of the variables...
+New data types of the variables:
+total_bill    float
+tip           float
+sex             str
+smoker          str
+day             str
+time            str
+size            int
+Variable formats in memory:
+total_bill    float64
+tip           float64
+sex            object
+smoker         object
+day            object
+time           object
+size            int64
+
+********************************************
+Step 5: null values handling
+********************************************
+The dataset has no null values. Nothing to impute.
+Null values left in the dataset: 0
+
+********************************************
+Step 6: target variable definition
+********************************************
+Model type selected: regression
+Target variable selected: tip
+Variables discarded: []
+Dataset shape after discarding variables: (243, 7)
+
+********************************************
+Step 7: correlation analysis and statistical graphs
+********************************************
+Chi-square test and bias-corrected Cramer's V:
+  sex vs smoker: chi2=0.0003, p_value=0.9868, dof=1, significant=False, V=0.0000
+  sex vs day: chi2=12.4890, p_value=0.0059, dof=3, significant=True, V=0.1979
+  sex vs time: chi2=8.6343, p_value=0.0033, dof=1, significant=True, V=0.1776
+  smoker vs day: chi2=26.4956, p_value=0.0000, dof=3, significant=True, V=0.3115
+  smoker vs time: chi2=0.7196, p_value=0.3963, dof=1, significant=False, V=0.0000
+  day vs time: chi2=215.9359, p_value=0.0000, dof=3, significant=True, V=0.9380
+Correlation matrix:
+            total_bill       tip      size
+total_bill    1.000000  0.674998  0.597589
+tip           0.674998  1.000000  0.488400
+size          0.597589  0.488400  1.000000
+--- Detecting and removing outliers with Isolation Forest...
+Outliers detected and removed: 13 of 243 rows.
+Dataset shape after removing the outliers: (230, 7)
+
+********************************************
+Step 8: predictive variables selection
+********************************************
+Selection method: backward
+p-value for the backward elimination: 0.05
+Removed 'sex_Male' (p-value = 0.7391).
+Removed 'smoker_Yes' (p-value = 0.5927).
+Removed 'time_Lunch' (p-value = 0.4865).
+Removed 'day' (p-value = 0.3036).
+p-values of the last fitted model:
+total_bill    0.0000
+size          0.0174
+Predictors selected: ['total_bill', 'size']
+Dataset after the variable selection saved with shape (230, 3).
+
+********************************************
+Step 9: data preparation for the models
+********************************************
+Training set: (161, 2), validation set: (23, 2), test set: (46, 2)
+Encoding of the categorical variables:
+  No categorical variables to encode.
+
+********************************************
+Steps 10 and 11: models creation and comparison
+********************************************
+Problem type: regression
+--- Training LinearRegression...
+--- Training RANSAC...
+--- Training Theil-Sen...
+--- Training Huber...
+Comparison of the regression models (validation set):
+                      R2    RMSE    MAPE
+RANSAC            0.4597  1.0069  0.2246
+Theil-Sen         0.3995  1.0615  0.2265
+LinearRegression  0.3839  1.0752  0.2305
+Huber             0.3744  1.0834  0.2269
+Best model (RANSAC) evaluated with the test set:
+R2      0.2127
+RMSE    0.9601
+MAPE    0.3096
+Best model: RANSAC
+
+********************************************
+Step 12: interpretability with SHAP
+********************************************
+Model explained: RANSAC
+SHAP values calculated for 46 rows.
+Mean absolute SHAP value :
+total_bill    0.6523
+size          0.0178
+Force plot  saved as shap_force.html
+Rows chosen randomly for the waterfall graphs: [3, 19, 28, 33, 45]
+
+********************************************
+Step 13: report
+********************************************
+The report, the graphs and the csv are in: c:\Users\User\OneDrive\Escritorio\Portafolio_Proyects\Automatic-Initial-Data-Analysis\outputs/tips
+Report document: c:\Users\User\OneDrive\Escritorio\Portafolio_Proyects\Automatic-Initial-Data-Analysis\outputs/tips/Report.txt

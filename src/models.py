@@ -1,35 +1,42 @@
+from classification import run_classification
+from clustering import run_clustering
+from fields import log, write_section
+from regression import run_regression
 
-from classification import compare_dataframes_classification
-from clustering import compare_dataframes_clustering
-from regression import compare_dataframes_regression
 
-def compare_dataframes(model_type, X_train1, X_train2, y_train1=None, y_train2=None,  X_test = None, y_test = None, target_variable=None):
-    """Compares two training sets using the appropriate model for the task.
+def create_and_compare_models(prepared):
+    """Steps 10 and 11: creates the models and compares them.
 
-    Dispatches to the correct comparison function based on model_type.
+    Depending on the objective different base models and metrics are used:
+    - Binary classification: SVM, CART, Random Forest and Naive Bayes.
+    - Multi-class classification: XGBoost, Random Forest, Histogram-Based
+      Gradient Boosting and Multi-class SVM (one vs one).
+    - Regression: Linear Regression, RANSAC, Theil-Sen and Huber.
+    - Clustering: BIRCH, DBSCAN, K-Means and Gaussian Mixture.
 
     Args:
-        model_type (str): One of 'classification', 'regression' or 'clustering'.
-        X_train1 (pd.DataFrame): Features of the first training set.
-        X_train2 (pd.DataFrame): Features of the second training set.
-        y_train1 (pd.Series, optional): Labels of the first training set.
-        y_train2 (pd.Series, optional): Labels of the second training set.
-        X_test (pd.DataFrame, optional): Test features for supervised tasks.
-        y_test (pd.Series, optional): Test labels for supervised tasks.
-        target_variable (str, optional): Reference variable name for clustering.
+        prepared (dict): Data prepared in step 9.
 
     Returns:
-        tuple or pd.DataFrame: Best training set as (X_train, y_train) for
-            supervised tasks, or best DataFrame for clustering. None if equal.
+        dict or None: Result with 'models', 'metrics', 'best_name' and
+            'best_model' (clustering also has 'labels' and 'best_labels'),
+            or None if no model could be trained or the user stopped.
     """
-    
-    #Classification
+
+    write_section("Steps 10 and 11: models creation and comparison")
+    log(f"Problem type: {prepared['task']}")
+
+    model_type = prepared["model_type"]
     if model_type == "classification":
-        return compare_dataframes_classification(X_train1, y_train1, X_train2, y_train2, X_test, y_test)
-    #Regression
+        result = run_classification(prepared)
     elif model_type == "regression":
-        if(X_test is not None):
-            return compare_dataframes_regression(X_train1, y_train1, X_train2, y_train2, X_test, y_test)
-    #Clustering
+        result = run_regression(prepared)
     else:
-        return compare_dataframes_clustering(X_train1, X_train2, target_variable), None
+        result = run_clustering(prepared)
+
+    if result is None or result["best_model"] is None:
+        log("No model could be trained.")
+        return None
+
+    log(f"Best model: {result['best_name']}")
+    return result

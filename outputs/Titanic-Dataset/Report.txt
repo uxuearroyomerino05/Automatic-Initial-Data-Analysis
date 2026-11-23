@@ -1,8 +1,16 @@
+
+============================================
+AUTOMATIC INITIAL DATA ANALYSIS - NEW RUN
+Dataset: Titanic-Dataset.csv
+Date: 2026-11-23 09:16:36
+The dataset was read: 891 rows and 12 columns.
+
 ********************************************
-Performing initial analysis of the dataset...
+Step 3: initial analysis
+********************************************
 Number of variables: 12
-Number of observations: 891
-Data types of variables:
+Sample size (number of observations): 891
+Initial format of the variables:
 PassengerId      int64
 Survived         int64
 Pclass           int64
@@ -15,7 +23,7 @@ Ticket             str
 Fare           float64
 Cabin              str
 Embarked           str
-Missing values per variable:
+Missing values per variable (before the cleaning):
 PassengerId      0
 Survived         0
 Pclass           0
@@ -28,199 +36,211 @@ Ticket           0
 Fare             0
 Cabin          687
 Embarked         2
+
 ********************************************
+Step 4: data cleaning
 ********************************************
-Performing autocorrelation and statistical graph analysis...
-Chi-square test and bias-corrected Cramer's V for categorical variables.
-Chi-square test results:
-  Name vs Sex: chi2=891.0000, p_value=0.4842, dof=890, significant=False
-  Name vs Ticket: chi2=605880.0000, p_value=0.2681, dof=605200, significant=False
-  Name vs Cabin: chi2=29784.0000, p_value=0.2738, dof=29638, significant=False
-  Name vs Embarked: chi2=1778.0000, p_value=0.4822, dof=1776, significant=False
-  Sex vs Ticket: chi2=658.6512, p_value=0.7146, dof=680, significant=False
-  Sex vs Cabin: chi2=150.5382, p_value=0.3814, dof=146, significant=False
-  Sex vs Embarked: chi2=13.3556, p_value=0.0013, dof=2, significant=True
-  Ticket vs Cabin: chi2=25959.0000, p_value=0.0000, dof=20586, significant=True
-  Ticket vs Embarked: chi2=1770.2159, p_value=0.0000, dof=1358, significant=True
-  Cabin vs Embarked: chi2=364.0471, p_value=0.0020, dof=290, significant=True
-Bias-corrected Cramer's V:
-  Name vs Sex: V=1.0000
-  Name vs Ticket: V=2.0575
-  Name vs Cabin: V=1.8825
-  Name vs Embarked: V=1.0006
-  Sex vs Ticket: V=0.8596
-  Sex vs Cabin: V=0.8583
-  Sex vs Embarked: V=0.1180
-  Ticket vs Cabin: V=1.7143
-  Ticket vs Embarked: V=0.9984
-  Cabin vs Embarked: V=0.9514
-Correlation matrix and pairplot for numerical variables.
+--- Marking the null values...
+Null values given by the user: ['a', 'command', 'Stop']
+--- Duplicated rows removed: 0. New shape: (891, 12)
+--- Updating the data types of the variables...
+Warning: 'Age' has decimal values and cannot be an integer. It is kept as float.
+New data types of the variables:
+PassengerId      int
+Survived         int
+Pclass           int
+Name             str
+Sex              str
+Age            float
+SibSp            int
+Parch            int
+Ticket           str
+Fare           float
+Cabin            str
+Embarked         str
+Variable formats in memory:
+PassengerId      int64
+Survived         int64
+Pclass           int64
+Name            object
+Sex             object
+Age            float64
+SibSp            int64
+Parch            int64
+Ticket          object
+Fare           float64
+Cabin           object
+Embarked        object
+
+********************************************
+Step 5: null values handling
+********************************************
+Percentage of null values per variable:
+Age         19.87
+Cabin       77.10
+Embarked     0.22
+--- Univariate imputation (variables with 5% of null values or less)
+Variable 'Embarked': imputed with 'mode'. Change in correlation: mode=0.00233 random=0.00233
+--- Multivariate imputation (variables with more than 5% of null values)
+Variables to impute: ['Age', 'Cabin']
+MissForest (LightGBM): mean imputation error = 0.9189
+MissForest (Random Forest): mean imputation error = 0.9302
+Best multivariate method: MissForest (LightGBM)
+Multivariate imputation completed.
+Null values left in the dataset: 0
+
+********************************************
+Step 6: target variable definition
+********************************************
+Model type selected: classification
+Target variable selected: Survived
+Variables discarded: []
+Dataset shape after discarding variables: (891, 12)
+
+********************************************
+Step 7: correlation analysis and statistical graphs
+********************************************
+'Name' has more than 50 categories. It is skipped in the Chi-square test.
+'Ticket' has more than 50 categories. It is skipped in the Chi-square test.
+'Cabin' has more than 50 categories. It is skipped in the Chi-square test.
+Chi-square test and bias-corrected Cramer's V:
+  Survived vs Sex: chi2=260.7170, p_value=0.0000, dof=1, significant=True, V=0.5402
+  Survived vs Embarked: chi2=25.9645, p_value=0.0000, dof=2, significant=True, V=0.1641
+  Sex vs Embarked: chi2=12.9170, p_value=0.0016, dof=2, significant=True, V=0.1107
 Correlation matrix:
              PassengerId  Survived    Pclass       Age     SibSp     Parch      Fare
-PassengerId     1.000000 -0.005007 -0.035144  0.036847 -0.057527 -0.001652  0.012658
-Survived       -0.005007  1.000000 -0.338481 -0.077221 -0.035322  0.081629  0.257307
-Pclass         -0.035144 -0.338481  1.000000 -0.369226  0.083081  0.018443 -0.549500
-Age             0.036847 -0.077221 -0.369226  1.000000 -0.308247 -0.189119  0.096067
-SibSp          -0.057527 -0.035322  0.083081 -0.308247  1.000000  0.414838  0.159651
-Parch          -0.001652  0.081629  0.018443 -0.189119  0.414838  1.000000  0.216225
-Fare            0.012658  0.257307 -0.549500  0.096067  0.159651  0.216225  1.000000
+PassengerId     1.000000 -0.005007 -0.035144  0.031905 -0.057527 -0.001652  0.012658
+Survived       -0.005007  1.000000 -0.338481 -0.089419 -0.035322  0.081629  0.257307
+Pclass         -0.035144 -0.338481  1.000000 -0.351897  0.083081  0.018443 -0.549500
+Age             0.031905 -0.089419 -0.351897  1.000000 -0.240892 -0.186373  0.093974
+SibSp          -0.057527 -0.035322  0.083081 -0.240892  1.000000  0.414838  0.159651
+Parch          -0.001652  0.081629  0.018443 -0.186373  0.414838  1.000000  0.216225
+Fare            0.012658  0.257307 -0.549500  0.093974  0.159651  0.216225  1.000000
+--- Detecting and removing outliers with Isolation Forest...
+Outliers detected and removed: 45 of 891 rows.
+Dataset shape after removing the outliers: (846, 12)
+
 ********************************************
+Step 8: predictive variables selection
 ********************************************
-Preprocessing the data...
---- Correcting the null values...
-Special NaN values: ['?', '-', '--', '...', 'missing', 'unknown', 'undefined', 'not available', 'not applicable', 'no data', 'blank', 'N/D', 'NR', 'SD', 'SIN DATO', '-999', '-9999', '999', '9999', '99999']
-Replacing '?' with NaN.
-Replacing '-' with NaN.
-Replacing '--' with NaN.
-Replacing '...' with NaN.
-Replacing 'missing' with NaN.
-Replacing 'unknown' with NaN.
-Replacing 'undefined' with NaN.
-Replacing 'not available' with NaN.
-Replacing 'not applicable' with NaN.
-Replacing 'no data' with NaN.
-Replacing 'blank' with NaN.
-Replacing 'N/D' with NaN.
-Replacing 'NR' with NaN.
-Replacing 'SD' with NaN.
-Replacing 'SIN DATO' with NaN.
-Replacing '-999' with NaN.
-Replacing '-9999' with NaN.
-Replacing '999' with NaN.
-Replacing '9999' with NaN.
-Replacing '99999' with NaN.
---- Cleaning the data...
-Removed duplicated rows. New shape: (891, 12)
-New data types of variables:
-PassengerId      Int64
-Survived         Int64
-Pclass           Int64
-Name               str
-Sex                str
-Age            Float64
-SibSp            Int64
-Parch            Int64
-Ticket             str
-Fare           Float64
-Cabin              str
-Embarked           str
---- Detecting and removing outliers...
---- Coding categorical variables...
-Column 'PassengerId' is not a categorical variable. No coding needed.
-Column 'Survived' is not a categorical variable. No coding needed.
-Column 'Pclass' is not a categorical variable. No coding needed.
-Column 'Name' has 891 unique values. Coded using frequency encoding as 'Name_encoded'.
-Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
-Column 'Age' is not a categorical variable. No coding needed.
-Column 'SibSp' is not a categorical variable. No coding needed.
-Column 'Parch' is not a categorical variable. No coding needed.
-Column 'Ticket' has 681 unique values. Coded using frequency encoding as 'Ticket_encoded'.
-Column 'Fare' is not a categorical variable. No coding needed.
-Column 'Cabin' has 147 unique values. Coded using frequency encoding as 'Cabin_encoded'.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
-Temporary median imputation applied to numerical columns for outlier detection: ['PassengerId', 'Survived', 'Pclass', 'Age', 'SibSp', 'Parch', 'Fare', 'Name_encoded', 'Sex_male', 'Ticket_encoded', 'Cabin_encoded', 'Embarked_Q', 'Embarked_S']
-Outlier detection completed. 45 outliers detected and removed.
-Final dataset shape after outlier removal: (846, 12)
---- Model type selected: classification
---- Target variable selected: Survived
-5- Dataset split into train, validation and test sets.
-Training set shape: (591, 11), Validation set shape: (85, 11), Test set shape: (170, 11)
---- Imputing null values...
-Null percentages per column in X_train:
-Age         19.120135
-Cabin       78.510998
-Embarked     0.338409
---- Coding categorical variables...
-Column 'PassengerId' is not a categorical variable. No coding needed.
-Column 'Pclass' is not a categorical variable. No coding needed.
-Column 'Name' has 591 unique values. Coded using frequency encoding as 'Name_encoded'.
-Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
-Column 'Age' is not a categorical variable. No coding needed.
-Column 'SibSp' is not a categorical variable. No coding needed.
-Column 'Parch' is not a categorical variable. No coding needed.
-Column 'Ticket' has 504 unique values. Coded using frequency encoding as 'Ticket_encoded'.
-Column 'Fare' is not a categorical variable. No coding needed.
-Column 'Cabin' has 106 unique values. Coded using frequency encoding as 'Cabin_encoded'.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
---- Coding categorical variables...
-Column 'PassengerId' is not a categorical variable. No coding needed.
-Column 'Pclass' is not a categorical variable. No coding needed.
-Column 'Name' has 85 unique values. Coded using frequency encoding as 'Name_encoded'.
-Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
-Column 'Age' is not a categorical variable. No coding needed.
-Column 'SibSp' is not a categorical variable. No coding needed.
-Column 'Parch' is not a categorical variable. No coding needed.
-Column 'Ticket' has 78 unique values. Coded using frequency encoding as 'Ticket_encoded'.
-Column 'Fare' is not a categorical variable. No coding needed.
-Column 'Cabin' has 21 unique values. Coded using frequency encoding as 'Cabin_encoded'.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
-Column 'Embarked' has 0.3% nulls. Imputing with median/mode.
-Columns with more than 5% nulls detected. Applying multivariate imputation (MissForest).
-Columns with nulls: ['Age', 'Cabin']
-Multivariate imputation completed successfully.
---- Scaled and normalized numerical variables: ['PassengerId', 'Pclass', 'SibSp', 'Parch', 'Fare', 'Age']
---- Coding categorical variables...
-Column 'PassengerId' is not a categorical variable. No coding needed.
-Column 'Pclass' is not a categorical variable. No coding needed.
-Column 'Name' has 589 unique values. Coded using frequency encoding as 'Name_encoded'.
-Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
-Column 'SibSp' is not a categorical variable. No coding needed.
-Column 'Parch' is not a categorical variable. No coding needed.
-Column 'Ticket' has 503 unique values. Coded using frequency encoding as 'Ticket_encoded'.
-Column 'Fare' is not a categorical variable. No coding needed.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
-Column 'Age' is not a categorical variable. No coding needed.
-Column 'Cabin' has 105 unique values. Coded using frequency encoding as 'Cabin_encoded'.
---- Coding categorical variables...
-Column 'PassengerId' is not a categorical variable. No coding needed.
-Column 'Pclass' is not a categorical variable. No coding needed.
-Column 'Name' has 85 unique values. Coded using frequency encoding as 'Name_encoded'.
-Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
-Column 'SibSp' is not a categorical variable. No coding needed.
-Column 'Parch' is not a categorical variable. No coding needed.
-Column 'Ticket' has 78 unique values. Coded using frequency encoding as 'Ticket_encoded'.
-Column 'Fare' is not a categorical variable. No coding needed.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
-Column 'Age' is not a categorical variable. No coding needed.
-Column 'Cabin' has 21 unique values. Coded using frequency encoding as 'Cabin_encoded'.
---- Coding categorical variables...
-Column 'PassengerId' is not a categorical variable. No coding needed.
-Column 'Pclass' is not a categorical variable. No coding needed.
-Column 'Name' has 170 unique values. Coded using frequency encoding as 'Name_encoded'.
-Column 'Sex' has 2 unique values. Coded using one-hot encoding as 'Sex_male' for value 'male'.
-Column 'SibSp' is not a categorical variable. No coding needed.
-Column 'Parch' is not a categorical variable. No coding needed.
-Column 'Ticket' has 162 unique values. Coded using frequency encoding as 'Ticket_encoded'.
-Column 'Fare' is not a categorical variable. No coding needed.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_Q' for value 'Q'.
-Column 'Embarked' has 3 unique values. Coded using one-hot encoding as 'Embarked_S' for value 'S'.
-Column 'Age' is not a categorical variable. No coding needed.
-Column 'Cabin' has 37 unique values. Coded using frequency encoding as 'Cabin_encoded'.
----Dropping original string columns after encoding: ['Name', 'Sex', 'Ticket', 'Embarked', 'Cabin']
----Dropping original string columns after encoding: ['Name', 'Sex', 'Ticket', 'Embarked', 'Cabin']
----Dropping original string columns after encoding: ['Name', 'Sex', 'Ticket', 'Embarked', 'Cabin']
---- Managing imbalanced data...
-Applying SMOTEENN...
-Distribution for SMOTEENN ---
-Survived
-1    201
-0    180
-Applying ADASYN...
-Distribution for ADASYN ---
-Survived
-1    357
-0    355
-Applying SMOTETomek...
-Distribution for SMOTETomek ---
-Survived
-0    324
-1    324
-Comparing results...
-The training set doesn't improve when balanced.
-The training set doesn't improve when balanced.
+Selection method: backward
+p-value for the backward elimination: 0.05
+Removed 'Embarked_Q' (p-value = 1.0000).
+Removed 'PassengerId' (p-value = 1.0000).
+Removed 'Parch' (p-value = 1.0000).
+Removed 'Embarked_S' (p-value = 1.0000).
+Removed 'SibSp' (p-value = 1.0000).
+Removed 'Cabin' (p-value = 1.0000).
+Removed 'Age' (p-value = 1.0000).
+Removed 'Pclass' (p-value = 1.0000).
+Removed 'Fare' (p-value = 1.0000).
+Removed 'Sex_male' (p-value = 1.0000).
+Removed 'Ticket' (p-value = 1.0000).
+p-values of the last fitted model:
+Name      0.9996
+Ticket    1.0000
+Predictors selected: ['Name']
+Dataset after the variable selection saved with shape (846, 2).
+
 ********************************************
+Step 9: data preparation for the models
+********************************************
+Classes of the target (label encoding order): ['0', '1']
+Class distribution:
+Survived
+0    527
+1    319
+Balance ratio (smallest class / biggest class): 0.605
+The classes are balanced.
+Training set: (591, 1), validation set: (85, 1), test set: (170, 1)
+Encoding of the categorical variables:
+  Name: target encoding
+Variables scaled with RobustScaler: ['Name']
+
+********************************************
+Steps 10 and 11: models creation and comparison
+********************************************
+Problem type: binary
+--- Training SVM...
+Classification report of SVM (validation set):
+              precision    recall  f1-score   support
+
+           0       0.62      1.00      0.77        53
+           1       0.00      0.00      0.00        32
+
+    accuracy                           0.62        85
+   macro avg       0.31      0.50      0.38        85
+weighted avg       0.39      0.62      0.48        85
+
+--- Training CART...
+Classification report of CART (validation set):
+              precision    recall  f1-score   support
+
+           0       0.62      1.00      0.77        53
+           1       0.00      0.00      0.00        32
+
+    accuracy                           0.62        85
+   macro avg       0.31      0.50      0.38        85
+weighted avg       0.39      0.62      0.48        85
+
+--- Training RandomForest...
+Classification report of RandomForest (validation set):
+              precision    recall  f1-score   support
+
+           0       0.62      1.00      0.77        53
+           1       0.00      0.00      0.00        32
+
+    accuracy                           0.62        85
+   macro avg       0.31      0.50      0.38        85
+weighted avg       0.39      0.62      0.48        85
+
+--- Training Naive Bayes...
+Classification report of Naive Bayes (validation set):
+              precision    recall  f1-score   support
+
+           0       0.62      1.00      0.77        53
+           1       0.00      0.00      0.00        32
+
+    accuracy                           0.62        85
+   macro avg       0.31      0.50      0.38        85
+weighted avg       0.39      0.62      0.48        85
+
+Comparison of the classification models (validation set):
+              Accuracy  Precision  Recall  F1 Score  MCC
+SVM             0.6235        0.0     0.0       0.0  0.0
+CART            0.6235        0.0     0.0       0.0  0.0
+RandomForest    0.6235        0.0     0.0       0.0  0.0
+Naive Bayes     0.6235        0.0     0.0       0.0  0.0
+Best model (SVM) evaluated with the test set:
+Accuracy     0.6235
+Precision    0.0000
+Recall       0.0000
+F1 Score     0.0000
+MCC          0.0000
+Classification report of SVM (test set):
+              precision    recall  f1-score   support
+
+           0       0.62      1.00      0.77       106
+           1       0.00      0.00      0.00        64
+
+    accuracy                           0.62       170
+   macro avg       0.31      0.50      0.38       170
+weighted avg       0.39      0.62      0.48       170
+
+Best model: SVM
+
+********************************************
+Step 12: interpretability with SHAP
+********************************************
+Model explained: SVM
+SHAP values calculated for 170 rows.
+Mean absolute SHAP value :
+Name    0.0786
+Force plot  saved as shap_force.html
+Rows chosen randomly for the waterfall graphs: [14, 73, 74, 109, 129]
+
+********************************************
+Step 13: report
+********************************************
+The report, the graphs and the csv are in: c:\Users\User\OneDrive\Escritorio\Portafolio_Proyects\Automatic-Initial-Data-Analysis\outputs/Titanic-Dataset
+Report document: c:\Users\User\OneDrive\Escritorio\Portafolio_Proyects\Automatic-Initial-Data-Analysis\outputs/Titanic-Dataset/Report.txt
