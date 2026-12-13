@@ -4,7 +4,7 @@ from fields import log, write_section
 from regression import run_regression
 
 
-def create_and_compare_models(prepared):
+def create_and_compare_models(prepared, continue_function=None):
     """Steps 10 and 11: creates the models and compares them.
 
     Depending on the objective different base models and metrics are used:
@@ -16,6 +16,8 @@ def create_and_compare_models(prepared):
 
     Args:
         prepared (dict): Data prepared in step 9.
+        continue_function (function, optional): Used by clustering to ask
+            whether to continue when there is no clustering tendency.
 
     Returns:
         dict or None: Result with 'models', 'metrics', 'best_name' and
@@ -32,7 +34,7 @@ def create_and_compare_models(prepared):
     elif model_type == "regression":
         result = run_regression(prepared)
     else:
-        result = run_clustering(prepared)
+        result = run_clustering(prepared, continue_function)
 
     if result is None or result["best_model"] is None:
         log("No model could be trained.")

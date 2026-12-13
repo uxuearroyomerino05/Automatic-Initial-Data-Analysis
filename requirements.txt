@@ -23,3 +23,8 @@ seaborn==0.13.2
 # Utilities
 joblib==1.5.0
 tqdm==4.68.2
+
+# App and model serving
+streamlit==1.68.0
+bentoml==1.4.40
+requests

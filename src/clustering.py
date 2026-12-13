@@ -16,7 +16,6 @@ from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import RobustScaler
 from sklearn.utils import resample
 
-from console import ask_continue_clustering
 from fields import log, log_table, save_image
 
 RANDOM_STATE = 42
@@ -269,42 +268,55 @@ def evaluate_clustering(X, labels, reference):
 # ----------------------------------------------------------------------
 # Step 10 and 11
 # ----------------------------------------------------------------------
-def run_clustering(prepared):
-    """Checks the clustering tendency, creates the models and compares them.
+def check_clustering_tendency(prepared):
+    """Calculates the Hopkins statistic before creating the clusters.
 
-    First the Hopkins statistic is calculated. Then BIRCH, DBSCAN, K-Means
-    (number of clusters with the elbow method) and Gaussian Mixture (number
-    of components with BIC) are trained. The distance based algorithms work
-    with the data scaled with RobustScaler. The best model is chosen with
-    Adjusted Rand Index and Normalized Mutual Information if there is a
-    reference variable, otherwise with Silhouette, Calinski-Harabasz and
-    Davies-Bouldin.
+    Args:
+        prepared (dict): Data prepared in step 9.
+
+    Returns:
+        dict: 'hopkins' (value), 'description' (interpretation) and
+            'tendency' (True if the value is not below the limit).
+    """
+
+    X = RobustScaler().fit_transform(prepared["X_all"])
+    hopkins = hopkins_statistic(X)
+    description = describe_hopkins(hopkins)
+    log(f"Hopkins statistic: {hopkins:.4f} -> {description}")
+    return {
+        "hopkins": hopkins,
+        "description": description,
+        "tendency": bool(hopkins >= HOPKINS_LIMIT),
+    }
+
+
+def run_clustering_models(prepared):
+    """Creates the clustering models and compares them.
+
+    BIRCH, DBSCAN, K-Means (number of clusters with the elbow method) and
+    Gaussian Mixture (number of components with BIC) are trained. The
+    distance based algorithms work with the data scaled with RobustScaler.
+    The best model is chosen with Adjusted Rand Index and Normalized Mutual
+    Information if there is a reference variable, otherwise with
+    Silhouette, Calinski-Harabasz and Davies-Bouldin.
 
     Args:
         prepared (dict): Data prepared in step 9.
 
     Returns:
         dict: 'models', 'labels' (cluster of each row for every model),
-            'metrics' (DataFrame), 'best_name', 'best_model' and
-            'best_labels'. Returns None if the user stops after the
-            Hopkins test.
+            'metrics' (DataFrame), 'best_name', 'best_model', 'best_labels',
+            'scaler' (RobustScaler used), 'n_kmeans', 'n_gmm', 'eps' and
+            'min_samples'.
     """
 
     X_all = prepared["X_all"]
-    X = RobustScaler().fit_transform(X_all)
+    scaler = RobustScaler()
+    X = scaler.fit_transform(X_all)
     reference = None
     if prepared["reference"] is not None:
         reference = prepared["reference"].to_numpy()
 
-    # ----------- Hopkins statistic
-    hopkins = hopkins_statistic(X)
-    log(f"Hopkins statistic: {hopkins:.4f} -> {describe_hopkins(hopkins)}")
-    if hopkins < HOPKINS_LIMIT:
-        if not ask_continue_clustering(hopkins):
-            log("The clustering was stopped by the user.")
-            return None
-
-    # ----------- Models
     n_kmeans = kmeans_elbow(X)
     log(f"K-Means: {n_kmeans} clusters (elbow method).")
     n_gmm = gmm_bic(X)
@@ -334,9 +346,21 @@ def run_clustering(prepared):
         all_labels[name] = labels
         rows[name] = evaluate_clustering(X, labels, reference)
 
+    result = {
+        "models": trained,
+        "labels": all_labels,
+        "metrics": pd.DataFrame(),
+        "best_name": None,
+        "best_model": None,
+        "best_labels": None,
+        "scaler": scaler,
+        "n_kmeans": n_kmeans,
+        "n_gmm": n_gmm,
+        "eps": eps,
+        "min_samples": min_samples,
+    }
     if len(rows) == 0:
-        return {"models": {}, "labels": {}, "metrics": pd.DataFrame(), "best_name": None,
-                "best_model": None, "best_labels": None}
+        return result
 
     metrics = pd.DataFrame(rows).T
     metrics["Clusters"] = metrics["Clusters"].astype(int)
@@ -351,11 +375,32 @@ def run_clustering(prepared):
     log_table("Comparison of the clustering models:", metrics.round(4))
 
     best_name = metrics.index[0]
-    return {
-        "models": trained,
-        "labels": all_labels,
-        "metrics": metrics,
-        "best_name": best_name,
-        "best_model": trained[best_name],
-        "best_labels": all_labels[best_name],
-    }
+    result["metrics"] = metrics
+    result["best_name"] = best_name
+    result["best_model"] = trained[best_name]
+    result["best_labels"] = all_labels[best_name]
+    return result
+
+
+def run_clustering(prepared, continue_function=None):
+    """Checks the clustering tendency, creates the models and compares them.
+
+    Args:
+        prepared (dict): Data prepared in step 9.
+        continue_function (function, optional): Function that receives the
+            Hopkins value and returns True to continue when there is no
+            clustering tendency. If it is None the clustering continues.
+
+    Returns:
+        dict or None: Result of run_clustering_models, or None if the user
+            stops after the Hopkins test.
+    """
+
+    tendency = check_clustering_tendency(prepared)
+    if not tendency["tendency"] and continue_function is not None:
+        if not continue_function(tendency["hopkins"]):
+            log("The clustering was stopped by the user.")
+            return None
+    result = run_clustering_models(prepared)
+    result["hopkins"] = tendency["hopkins"]
+    return result

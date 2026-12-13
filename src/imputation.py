@@ -50,18 +50,38 @@ def handle_null_values(data, variable_types):
         variable_types (dict): Data type of each variable.
 
     Returns:
-        tuple: (dataset without null values, updated dict of data types).
+        tuple: A tuple containing:
+            - pd.DataFrame: Dataset without null values.
+            - dict: Updated data types.
+            - dict: Details of the imputation: 'percentages' (null values
+              per variable), 'dropped' (empty variables removed),
+              'univariate' (method and scores per variable), 'multivariate'
+              (variables, scores and best configuration) and 'remaining'
+              (variables filled by the safety net).
     """
 
     write_section("Step 5: null values handling")
 
+    details = {
+        "percentages": pd.Series(dtype=float),
+        "dropped": [],
+        "univariate": {},
+        "multivariate": {"columns": [], "scores": {}, "best": None},
+        "remaining": [],
+    }
+
     data = data.reset_index(drop=True)
     variable_types = dict(variable_types)
     data, datetime_columns = convert_datetimes_to_numbers(data, variable_types)
+    columns_before = list(data.columns)
     data, variable_types = drop_empty_columns(data, variable_types)
+    for column in columns_before:
+        if column not in data.columns:
+            details["dropped"].append(column)
 
     null_percentages = data.isnull().mean() * 100
     with_nulls = null_percentages[null_percentages > 0]
+    details["percentages"] = with_nulls.round(2)
     if len(with_nulls) == 0:
         log("The dataset has no null values. Nothing to impute.")
     else:
@@ -75,14 +95,14 @@ def handle_null_values(data, variable_types):
             else:
                 multivariate_columns.append(column)
 
-        data = impute_univariate(data, univariate_columns, variable_types)
-        data = impute_multivariate(data, multivariate_columns)
-        data = fill_remaining_nulls(data)
+        data = impute_univariate(data, univariate_columns, variable_types, details["univariate"])
+        data = impute_multivariate(data, multivariate_columns, details["multivariate"])
+        data = fill_remaining_nulls(data, details["remaining"])
 
     data = convert_numbers_to_datetimes(data, datetime_columns)
     data = restore_variable_types(data, variable_types)
     log(f"Null values left in the dataset: {int(data.isnull().sum().sum())}")
-    return data, variable_types
+    return data, variable_types, details
 
 
 def drop_empty_columns(data, variable_types):
@@ -264,13 +284,15 @@ def choose_categorical_method(reference, column, categorical_columns):
     return best_method, scores
 
 
-def impute_univariate(data, columns, variable_types):
+def impute_univariate(data, columns, variable_types, details=None):
     """Imputes the variables with few null values using univariate methods.
 
     Args:
         data (pd.DataFrame): Dataset.
         columns (list[str]): Variables with 5% of nulls or less.
         variable_types (dict): Data type of each variable.
+        details (dict, optional): For each variable the kind of variable,
+            the method chosen and the score of each method are added.
 
     Returns:
         pd.DataFrame: Dataset with those variables imputed.
@@ -286,13 +308,24 @@ def impute_univariate(data, columns, variable_types):
 
     for column in columns:
         if column in numeric_columns:
+            kind = "numeric"
             method, scores = choose_numeric_method(reference, column, numeric_columns)
         elif variable_types.get(column) == "bool":
+            kind = "bool"
             method, scores = "mode", {}
         else:
+            kind = "categorical"
             method, scores = choose_categorical_method(reference, column, categorical_columns)
 
+        filled_values = int(data[column].isna().sum())
         data[column] = fill_with_method(data[column], method)
+        if details is not None:
+            details[column] = {
+                "kind": kind,
+                "method": method,
+                "scores": scores,
+                "filled": filled_values,
+            }
 
         if len(scores) > 0:
             score_text = ""
@@ -453,7 +486,7 @@ def decode_missforest(data, imputed, categories, columns):
     return data
 
 
-def impute_multivariate(data, columns):
+def impute_multivariate(data, columns, details=None):
     """Imputes the variables with many null values using MissForest.
 
     Several MissForest configurations are compared hiding known values and
@@ -462,6 +495,8 @@ def impute_multivariate(data, columns):
     Args:
         data (pd.DataFrame): Dataset.
         columns (list[str]): Variables with more than 5% of null values.
+        details (dict, optional): The variables, the error of each
+            configuration and the best one are saved in it.
 
     Returns:
         pd.DataFrame: Dataset with those variables imputed.
@@ -469,6 +504,9 @@ def impute_multivariate(data, columns):
 
     if len(columns) == 0:
         return data
+    if details is None:
+        details = {}
+    details["columns"] = list(columns)
 
     log("--- Multivariate imputation (variables with more than 5% of null values)")
 
@@ -489,6 +527,7 @@ def impute_multivariate(data, columns):
             best_score = score
             best_method = method
 
+    details["scores"] = dict(scores)
     for method, score in scores.items():
         if score is None:
             log(f"{method}: no result")
@@ -500,6 +539,7 @@ def impute_multivariate(data, columns):
         return data
 
     log(f"Best multivariate method: {best_method}")
+    details["best"] = best_method
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -513,11 +553,12 @@ def impute_multivariate(data, columns):
     return data
 
 
-def fill_remaining_nulls(data):
+def fill_remaining_nulls(data, filled_columns=None):
     """Safety net: fills any null value left with the median or the mode.
 
     Args:
         data (pd.DataFrame): Dataset.
+        filled_columns (list, optional): The variables filled are added.
 
     Returns:
         pd.DataFrame: Dataset without null values.
@@ -527,6 +568,8 @@ def fill_remaining_nulls(data):
     for column in data.columns:
         if data[column].isnull().any():
             log(f"Variable '{column}' still had nulls. Filled with median/mode.")
+            if filled_columns is not None:
+                filled_columns.append(column)
             if column in numeric_columns:
                 data[column] = fill_with_method(data[column], "median")
             else:

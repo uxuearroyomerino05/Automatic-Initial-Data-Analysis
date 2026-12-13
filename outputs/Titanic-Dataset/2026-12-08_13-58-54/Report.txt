@@ -1,0 +1,38 @@
+============================================
+AUTOMATIC INITIAL DATA ANALYSIS - NEW RUN
+Dataset: Titanic-Dataset.csv
+Run: 2026-12-08_13-58-54
+Date: 2026-12-08 13:58:54
+The dataset was read: 891 rows and 12 columns.
+
+********************************************
+Step 3: initial analysis
+********************************************
+Number of variables: 12
+Sample size (number of observations): 891
+Initial format of the variables:
+PassengerId      int64
+Survived         int64
+Pclass           int64
+Name               str
+Sex                str
+Age            float64
+SibSp            int64
+Parch            int64
+Ticket             str
+Fare           float64
+Cabin              str
+Embarked           str
+Missing values per variable (before the cleaning):
+PassengerId      0
+Survived         0
+Pclass           0
+Name             0
+Sex              0
+Age            177
+SibSp            0
+Parch            0
+Ticket           0
+Fare             0
+Cabin          687
+Embarked         2

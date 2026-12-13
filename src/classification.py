@@ -110,7 +110,8 @@ def run_classification(prepared):
     Returns:
         dict: 'models' (trained models), 'metrics' (validation DataFrame),
             'test_metrics' (dict of the best model with the test set),
-            'best_name' and 'best_model'.
+            'reports' (classification report of each model with the
+            validation set), 'test_report', 'best_name' and 'best_model'.
     """
 
     task = prepared["task"]
@@ -128,6 +129,7 @@ def run_classification(prepared):
 
     trained = {}
     rows = {}
+    reports = {}
     for name, model in models.items():
         log(f"--- Training {name}...")
         try:
@@ -148,10 +150,11 @@ def run_classification(prepared):
             target_names=class_names,
             zero_division=0,
         )
+        reports[name] = report
         log(f"Classification report of {name} (validation set):\n{report}")
 
     if len(rows) == 0:
-        return {"models": {}, "metrics": pd.DataFrame(), "best_name": None, "best_model": None}
+        return {"models": {}, "metrics": pd.DataFrame(), "reports": {}, "best_name": None, "best_model": None}
 
     metrics = pd.DataFrame(rows).T
     accuracy_name = "Accuracy"
@@ -180,6 +183,8 @@ def run_classification(prepared):
         "models": trained,
         "metrics": metrics,
         "test_metrics": test_metrics,
+        "reports": reports,
+        "test_report": report,
         "best_name": best_name,
         "best_model": best_model,
     }

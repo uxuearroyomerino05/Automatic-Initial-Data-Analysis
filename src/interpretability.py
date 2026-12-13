@@ -10,7 +10,7 @@ from sklearn.linear_model import HuberRegressor, LinearRegression
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
-from fields import get_output_paths, log, log_table, save_image, write_section
+from fields import get_output_paths, log, log_table, register_file, save_image, write_section
 
 RANDOM_STATE = 42
 MAX_EXPLAINED_SAMPLES = 200
@@ -124,6 +124,9 @@ def draw_graph(description, file_name, drawing_function):
         file_name (str): Name of the image file.
         drawing_function (function): Function without arguments that draws
             the graph in the current figure.
+
+    Returns:
+        str or None: Name of the saved file, or None if it failed.
     """
 
     try:
@@ -132,9 +135,11 @@ def draw_graph(description, file_name, drawing_function):
             plt.figure()
             drawing_function()
         save_current_figure(file_name)
+        return file_name
     except Exception as error:
         plt.close("all")
         log(f"The graph '{description}' could not be created: {error}")
+        return None
 
 
 def create_global_graphs(explanation, X_explain, suffix, label):
@@ -149,7 +154,14 @@ def create_global_graphs(explanation, X_explain, suffix, label):
         X_explain (pd.DataFrame): Explained rows.
         suffix (str): Text added to the file names.
         label (str): Name of the output, used in the titles and messages.
+
+    Returns:
+        dict: Files created: 'beeswarm', 'bar', 'force_html', 'force' and
+            'scatter' (list of (variable, file) pairs). A graph that could
+            not be created is None.
     """
+
+    files = {"beeswarm": None, "bar": None, "force_html": None, "force": None, "scatter": []}
 
     def beeswarm():
         shap.plots.beeswarm(explanation, max_display=MAX_DISPLAY, show=False)
@@ -159,8 +171,8 @@ def create_global_graphs(explanation, X_explain, suffix, label):
         shap.plots.bar(explanation, max_display=MAX_DISPLAY, show=False)
         plt.title(f"SHAP bar {label}")
 
-    draw_graph(f"beeswarm {label}", f"shap_beeswarm{suffix}.png", beeswarm)
-    draw_graph(f"bar {label}", f"shap_bar{suffix}.png", bar)
+    files["beeswarm"] = draw_graph(f"beeswarm {label}", f"shap_beeswarm{suffix}.png", beeswarm)
+    files["bar"] = draw_graph(f"bar {label}", f"shap_bar{suffix}.png", bar)
 
     # Force plot: all the explained rows (interactive HTML) and one row (png)
     try:
@@ -169,6 +181,8 @@ def create_global_graphs(explanation, X_explain, suffix, label):
             folder_path, _ = get_output_paths()
             force = shap.plots.force(explanation, show=False)
             shap.save_html(os.path.join(folder_path, f"shap_force{suffix}.html"), force)
+            register_file(f"shap_force{suffix}.html")
+            files["force_html"] = f"shap_force{suffix}.html"
             log(f"Force plot {label} saved as shap_force{suffix}.html")
     except Exception as error:
         log(f"The force plot (html) {label} could not be created: {error}")
@@ -176,7 +190,7 @@ def create_global_graphs(explanation, X_explain, suffix, label):
     def force_single():
         shap.plots.force(explanation[0], matplotlib=True, show=False)
 
-    draw_graph(f"force {label}", f"shap_force_example{suffix}.png", force_single)
+    files["force"] = draw_graph(f"force {label}", f"shap_force_example{suffix}.png", force_single)
 
     # Scatter plots of the most influential variables
     importance = np.abs(explanation.values).mean(axis=0)
@@ -189,7 +203,10 @@ def create_global_graphs(explanation, X_explain, suffix, label):
         def scatter(index=int(position)):
             shap.plots.scatter(explanation[:, index], show=False)
 
-        draw_graph(f"scatter {name} {label}", f"shap_scatter_{safe_name}{suffix}.png", scatter)
+        created = draw_graph(f"scatter {name} {label}", f"shap_scatter_{safe_name}{suffix}.png", scatter)
+        if created is not None:
+            files["scatter"].append((str(name), created))
+    return files
 
 
 def create_waterfall_graphs(explanations, predicted_classes, row_numbers, is_multiclass, class_names):
@@ -202,22 +219,31 @@ def create_waterfall_graphs(explanations, predicted_classes, row_numbers, is_mul
         row_numbers (np.ndarray): Positions of the rows to draw.
         is_multiclass (bool): True if there is one explanation per class.
         class_names (list[str] or None): Names of the classes.
+
+    Returns:
+        list[dict]: For each example the 'row', the 'class' (or None) and
+            the 'file' created (or None).
     """
 
+    examples = []
     for number in row_numbers:
         row = int(number)
         explanation = explanations[0]
         title = f"SHAP waterfall - example {row}"
+        class_name = None
         if is_multiclass:
             class_index = int(predicted_classes[row])
             explanation = explanations[class_index]
-            title = f"SHAP waterfall - example {row} (class {class_names[class_index]})"
+            class_name = class_names[class_index]
+            title = f"SHAP waterfall - example {row} (class {class_name})"
 
         def waterfall(chosen=explanation, position=row, text=title):
             shap.plots.waterfall(chosen[position], max_display=MAX_DISPLAY, show=False)
             plt.title(text)
 
-        draw_graph(f"waterfall example {row}", f"shap_waterfall_example_{row}.png", waterfall)
+        created = draw_graph(f"waterfall example {row}", f"shap_waterfall_example_{row}.png", waterfall)
+        examples.append({"row": row, "class": class_name, "file": created})
+    return examples
 
 
 def split_by_class(explanation, task, class_names):
@@ -268,7 +294,8 @@ def build_surrogate(prepared, result):
         result (dict): Result of the clustering models.
 
     Returns:
-        tuple: (surrogate model, data, class names, labels as classes).
+        tuple: (surrogate model, data, class names, agreement between the
+            tree and the clusters).
     """
 
     X = prepared["X_all"]
@@ -287,7 +314,7 @@ def build_surrogate(prepared, result):
     surrogate.fit(X, codes)
     fidelity = float((surrogate.predict(X) == codes).mean())
     log(f"Decision tree trained to explain the clusters. Agreement with the clusters: {fidelity:.4f}")
-    return surrogate, X, class_names
+    return surrogate, X, class_names, fidelity
 
 
 def interpret_model(prepared, result):
@@ -301,15 +328,24 @@ def interpret_model(prepared, result):
     Args:
         prepared (dict): Data prepared in step 9.
         result (dict): Result of the models comparison.
+
+    Returns:
+        dict or None: 'model' (name of the explained model), 'fidelity'
+            (agreement of the decision tree in clustering, otherwise None),
+            'rows' (explained rows), 'outputs' (for each class or output:
+            'label', 'class', 'importance' and 'files') and 'examples'
+            (waterfall graphs). None if SHAP could not be calculated.
     """
 
     write_section("Step 12: interpretability with SHAP")
 
     task = prepared["task"]
     class_names = prepared["class_names"]
+    summary = {"model": result["best_name"], "fidelity": None, "rows": 0, "outputs": [], "examples": []}
 
     if task == "clustering":
-        model, X_data, class_names = build_surrogate(prepared, result)
+        model, X_data, class_names, fidelity = build_surrogate(prepared, result)
+        summary["fidelity"] = fidelity
         X_train = X_data
         X_test = X_data
         is_classifier = True
@@ -326,12 +362,13 @@ def interpret_model(prepared, result):
     if len(X_explain) > MAX_EXPLAINED_SAMPLES:
         X_explain = X_explain.sample(MAX_EXPLAINED_SAMPLES, random_state=RANDOM_STATE)
     log(f"SHAP values calculated for {len(X_explain)} rows.")
+    summary["rows"] = len(X_explain)
 
     try:
         explanation = compute_explanation(model, X_train, X_explain, is_classifier)
     except Exception as error:
         log(f"SHAP could not be calculated for this model: {error}")
-        return
+        return None
 
     explanations, suffixes, labels = split_by_class(explanation, task, class_names)
 
@@ -340,7 +377,15 @@ def interpret_model(prepared, result):
         table = pd.Series(importance, index=explanations[index].feature_names)
         table = table.sort_values(ascending=False)
         log_table(f"Mean absolute SHAP value {labels[index]}:", table.round(4).head(MAX_DISPLAY))
-        create_global_graphs(explanations[index], X_explain, suffixes[index], labels[index])
+        files = create_global_graphs(explanations[index], X_explain, suffixes[index], labels[index])
+        output_class = None
+        if len(explanations) > 1:
+            output_class = class_names[index]
+        elif task == "binary":
+            output_class = class_names[1]
+        summary["outputs"].append(
+            {"label": labels[index], "class": output_class, "importance": table, "files": files}
+        )
 
     # ----------- 5 random examples
     generator = np.random.default_rng(RANDOM_STATE)
@@ -353,4 +398,7 @@ def interpret_model(prepared, result):
     if is_multiclass:
         predictions = model.predict(X_explain)
         predicted_classes = np.asarray(predictions, dtype=int)
-    create_waterfall_graphs(explanations, predicted_classes, row_numbers, is_multiclass, class_names)
+    summary["examples"] = create_waterfall_graphs(
+        explanations, predicted_classes, row_numbers, is_multiclass, class_names
+    )
+    return summary

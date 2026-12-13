@@ -1,0 +1,241 @@
+============================================
+AUTOMATIC INITIAL DATA ANALYSIS - NEW RUN
+Dataset: Titanic-Dataset.csv
+Run: 2026-12-08_14-00-10
+Date: 2026-12-08 14:00:10
+The dataset was read: 891 rows and 12 columns.
+
+********************************************
+Step 3: initial analysis
+********************************************
+Number of variables: 12
+Sample size (number of observations): 891
+Initial format of the variables:
+PassengerId      int64
+Survived         int64
+Pclass           int64
+Name               str
+Sex                str
+Age            float64
+SibSp            int64
+Parch            int64
+Ticket             str
+Fare           float64
+Cabin              str
+Embarked           str
+Missing values per variable (before the cleaning):
+PassengerId      0
+Survived         0
+Pclass           0
+Name             0
+Sex              0
+Age            177
+SibSp            0
+Parch            0
+Ticket           0
+Fare             0
+Cabin          687
+Embarked         2
+
+********************************************
+Step 4: data cleaning
+********************************************
+--- Marking the null values...
+General null values (all the variables): ['?', '-', '--', '...', 'missing', 'unknown', 'undefined', 'not available', 'not applicable', 'no data', 'blank', 'N/D', 'NR', 'SD', 'SIN DATO', '-999', '-9999', '999', '9999', '99999']
+--- Duplicated rows removed: 0. New shape: (891, 12)
+--- Updating the data types of the variables...
+Warning: 'Age' has decimal values and cannot be an integer. It is kept as float.
+New data types of the variables:
+PassengerId      int
+Survived         int
+Pclass           int
+Name             str
+Sex              str
+Age            float
+SibSp            int
+Parch            int
+Ticket           str
+Fare           float
+Cabin            str
+Embarked         str
+Variable formats in memory:
+PassengerId      int64
+Survived         int64
+Pclass           int64
+Name            object
+Sex             object
+Age            float64
+SibSp            int64
+Parch            int64
+Ticket          object
+Fare           float64
+Cabin           object
+Embarked        object
+
+********************************************
+Step 5: null values handling
+********************************************
+Percentage of null values per variable:
+Age         19.87
+Cabin       77.10
+Embarked     0.22
+--- Univariate imputation (variables with 5% of null values or less)
+Variable 'Embarked': imputed with 'mode'. Change in correlation: mode=0.00233 random=0.00233
+--- Multivariate imputation (variables with more than 5% of null values)
+Variables to impute: ['Age', 'Cabin']
+MissForest (LightGBM): mean imputation error = 0.9189
+MissForest (Random Forest): mean imputation error = 0.9301
+Best multivariate method: MissForest (LightGBM)
+Multivariate imputation completed.
+Null values left in the dataset: 0
+
+********************************************
+Step 6: target variable definition
+********************************************
+Model type selected: classification
+Target variable selected: Survived
+Variables discarded: ['Cabin', 'PassengerId', 'Name']
+Dataset shape after discarding variables: (891, 9)
+
+********************************************
+Step 7: correlation analysis and statistical graphs
+********************************************
+'Ticket' has more than 50 categories. It is skipped in the Chi-square test.
+Chi-square test and bias-corrected Cramer's V:
+  Survived vs Sex: chi2=260.7170, p_value=0.0000, dof=1, significant=True, V=0.5402
+  Survived vs Embarked: chi2=25.9645, p_value=0.0000, dof=2, significant=True, V=0.1641
+  Sex vs Embarked: chi2=12.9170, p_value=0.0016, dof=2, significant=True, V=0.1107
+Correlation matrix:
+          Survived    Pclass       Age     SibSp     Parch      Fare
+Survived  1.000000 -0.338481 -0.089419 -0.035322  0.081629  0.257307
+Pclass   -0.338481  1.000000 -0.351897  0.083081  0.018443 -0.549500
+Age      -0.089419 -0.351897  1.000000 -0.240892 -0.186373  0.093974
+SibSp    -0.035322  0.083081 -0.240892  1.000000  0.414838  0.159651
+Parch     0.081629  0.018443 -0.186373  0.414838  1.000000  0.216225
+Fare      0.257307 -0.549500  0.093974  0.159651  0.216225  1.000000
+--- Detecting and removing outliers with Isolation Forest...
+Outliers detected and removed: 45 of 891 rows.
+Dataset shape after removing the outliers: (846, 9)
+
+********************************************
+Step 8: predictive variables selection
+********************************************
+Selection method: backward
+p-value for the backward elimination: 0.05
+Removed 'Embarked_Q' (p-value = 0.6804).
+Removed 'Embarked_S' (p-value = 0.3650).
+p-values of the last fitted model:
+Pclass      0.0013
+Sex_male    0.0000
+Age         0.0317
+SibSp       0.0295
+Parch       0.0092
+Ticket      0.0000
+Fare        0.0001
+Predictors selected: ['Pclass', 'Sex', 'Age', 'SibSp', 'Parch', 'Ticket', 'Fare']
+Dataset after the variable selection saved with shape (846, 8).
+
+********************************************
+Step 9: data preparation for the models
+********************************************
+Classes of the target (label encoding order): ['0', '1']
+Class distribution:
+Survived
+0    524
+1    322
+Balance ratio (smallest class / biggest class): 0.615
+The classes are balanced.
+Training set: (591, 7), validation set: (85, 7), test set: (170, 7)
+Encoding of the categorical variables:
+  Sex: one-hot encoding (1 columns)
+  Ticket: target encoding
+Variables scaled with RobustScaler: ['Pclass', 'Age', 'SibSp', 'Parch', 'Ticket', 'Fare']
+
+********************************************
+Steps 10 and 11: models creation and comparison
+********************************************
+Problem type: binary
+--- Training SVM...
+Classification report of SVM (validation set):
+              precision    recall  f1-score   support
+
+           0       0.76      0.94      0.84        53
+           1       0.84      0.50      0.63        32
+
+    accuracy                           0.78        85
+   macro avg       0.80      0.72      0.73        85
+weighted avg       0.79      0.78      0.76        85
+
+--- Training CART...
+Classification report of CART (validation set):
+              precision    recall  f1-score   support
+
+           0       0.66      0.74      0.70        53
+           1       0.46      0.38      0.41        32
+
+    accuracy                           0.60        85
+   macro avg       0.56      0.56      0.56        85
+weighted avg       0.59      0.60      0.59        85
+
+--- Training RandomForest...
+Classification report of RandomForest (validation set):
+              precision    recall  f1-score   support
+
+           0       0.81      0.87      0.84        53
+           1       0.75      0.66      0.70        32
+
+    accuracy                           0.79        85
+   macro avg       0.78      0.76      0.77        85
+weighted avg       0.79      0.79      0.79        85
+
+--- Training Naive Bayes...
+Classification report of Naive Bayes (validation set):
+              precision    recall  f1-score   support
+
+           0       0.74      0.94      0.83        53
+           1       0.82      0.44      0.57        32
+
+    accuracy                           0.75        85
+   macro avg       0.78      0.69      0.70        85
+weighted avg       0.77      0.75      0.73        85
+
+Comparison of the classification models (validation set):
+              Accuracy  Precision  Recall  F1 Score     MCC
+RandomForest    0.7882     0.7500  0.6562    0.7000  0.5403
+SVM             0.7765     0.8421  0.5000    0.6275  0.5157
+Naive Bayes     0.7529     0.8235  0.4375    0.5714  0.4614
+CART            0.6000     0.4615  0.3750    0.4138  0.1166
+Best model (RandomForest) evaluated with the test set:
+Accuracy     0.8118
+Precision    0.7895
+Recall       0.6923
+F1 Score     0.7377
+MCC          0.5950
+Classification report of RandomForest (test set):
+              precision    recall  f1-score   support
+
+           0       0.82      0.89      0.85       105
+           1       0.79      0.69      0.74        65
+
+    accuracy                           0.81       170
+   macro avg       0.81      0.79      0.80       170
+weighted avg       0.81      0.81      0.81       170
+
+Best model: RandomForest
+Best model saved in BentoML with the tag aida_titanic_dataset:gn6fcwhtbgueyico.
+
+********************************************
+Step 12: interpretability with SHAP
+********************************************
+Model explained: RandomForest
+SHAP values calculated for 170 rows.
+Mean absolute SHAP value (class 1):
+Ticket      0.1496
+Sex_male    0.1377
+Age         0.0352
+Pclass      0.0294
+Fare        0.0215
+SibSp       0.0092
+Parch       0.0048
+Force plot (class 1) saved as shap_force.html
+Rows chosen randomly for the waterfall graphs: [14, 73, 74, 109, 129]

@@ -3,11 +3,6 @@ import warnings
 
 import statsmodels.api as sm
 
-from console import (
-    ask_manual_selection_mode,
-    ask_predictor_selection_method,
-    ask_variable_names,
-)
 from fields import get_output_paths, log, log_table, save_csv, write_section
 
 P_VALUE_LIMIT = 0.05
@@ -97,7 +92,9 @@ def backward_elimination(X, y, kind, p_value_limit):
 
     Returns:
         tuple: (list of selected encoded columns, list of (removed column,
-            p-value) in removal order, pd.Series with the last p-values).
+            p-value) in removal order, pd.Series with the last p-values,
+            list with every step: dict with the 'p_values' of the fitted
+            model and the 'removed' column, or None in the last step).
     """
 
     columns = []
@@ -108,6 +105,7 @@ def backward_elimination(X, y, kind, p_value_limit):
             log(f"Column '{column}' is constant. Removed before the elimination.")
 
     removed = []
+    history = []
     last_p_values = None
     while len(columns) > 1:
         scaled = standardize(X[columns])
@@ -120,12 +118,14 @@ def backward_elimination(X, y, kind, p_value_limit):
         worst_column = last_p_values.idxmax()
         worst_value = float(last_p_values.max())
         if worst_value <= p_value_limit:
+            history.append({"p_values": last_p_values.copy(), "removed": None})
             break
 
+        history.append({"p_values": last_p_values.copy(), "removed": worst_column})
         removed.append((worst_column, worst_value))
         columns.remove(worst_column)
         log(f"Removed '{worst_column}' (p-value = {worst_value:.4f}).")
-    return columns, removed, last_p_values
+    return columns, removed, last_p_values, history
 
 
 # ----------------------------------------------------------------------
@@ -149,28 +149,32 @@ def get_selection_kind(model_type, y):
     return "multiclass"
 
 
-def select_manually(variables):
-    """Lets the user choose the predictors on the console.
+def select_manually(variables, mode, chosen):
+    """Applies the manual selection of the predictors.
 
-    The user decides to write the variables to use or the variables to
-    remove. If nothing is written all the variables are used.
+    The user decides to give the variables to use or the variables to
+    remove. If nothing is given all the variables are used.
 
     Args:
         variables (list[str]): Variables that can be predictors.
+        mode (str): 'use' or 'remove'.
+        chosen (list[str]): Variables given by the user.
 
     Returns:
         list[str]: Selected predictive variables.
     """
 
-    mode = ask_manual_selection_mode()
-    chosen = ask_variable_names(variables, mode)
     log(f"Variables to {mode}: {chosen}")
     if len(chosen) == 0:
-        log("No variable was written. All the variables are used.")
+        log("No variable was given. All the variables are used.")
         return list(variables)
 
     if mode == "use":
-        return chosen
+        predictors = []
+        for variable in variables:
+            if variable in chosen:
+                predictors.append(variable)
+        return predictors
 
     predictors = []
     for variable in variables:
@@ -182,14 +186,15 @@ def select_manually(variables):
     return predictors
 
 
-def select_predictors(data, data_encoded, origins, model_type, target_variable):
+def select_predictors(data, data_encoded, origins, model_type, target_variable, method,
+                      manual_mode="use", manual_variables=None):
     """Step 8: selects the predictive variables.
 
     The user decides between the automatic backward elimination method
-    (p-value 0.05) or choosing on the console the variables to use or to
-    remove. Backward elimination uses the encoded copy of the dataset and
-    needs a target; for a clustering without reference variable only the
-    manual selection is possible.
+    (p-value 0.05) or choosing the variables to use or to remove.
+    Backward elimination uses the encoded copy of the dataset and needs a
+    target; for a clustering without reference variable only the manual
+    selection is possible.
 
     Args:
         data (pd.DataFrame): Dataset after removing the outliers.
@@ -197,9 +202,15 @@ def select_predictors(data, data_encoded, origins, model_type, target_variable):
         origins (dict): Original variable of each encoded column.
         model_type (str): 'classification', 'regression' or 'clustering'.
         target_variable (str or None): Target or reference variable.
+        method (str): 'backward' or 'manual'.
+        manual_mode (str): 'use' or 'remove' (manual selection).
+        manual_variables (list[str], optional): Variables given by the user
+            in the manual selection.
 
     Returns:
-        list[str]: Selected predictive variables.
+        tuple: (list of selected predictive variables, dict with the
+            details: 'method', 'history' (steps of the backward
+            elimination), 'removed' and 'p_values').
     """
 
     write_section("Step 8: predictive variables selection")
@@ -209,22 +220,27 @@ def select_predictors(data, data_encoded, origins, model_type, target_variable):
         if column != target_variable:
             variables.append(column)
 
-    method = ask_predictor_selection_method()
     if method == "backward" and target_variable is None:
         log("Backward elimination needs a target variable. The manual selection is used.")
         method = "manual"
     log(f"Selection method: {method}")
+    details = {"method": method, "history": [], "removed": [], "p_values": None}
 
     if method == "manual":
-        predictors = select_manually(variables)
+        if manual_variables is None:
+            manual_variables = []
+        predictors = select_manually(variables, manual_mode, manual_variables)
         log(f"Predictors selected: {predictors}")
-        return predictors
+        return predictors, details
 
     log(f"p-value for the backward elimination: {P_VALUE_LIMIT}")
     y = data_encoded[target_variable]
     X = data_encoded.drop(columns=[target_variable])
     kind = get_selection_kind(model_type, y)
-    selected_columns, removed, p_values = backward_elimination(X, y, kind, P_VALUE_LIMIT)
+    selected_columns, removed, p_values, history = backward_elimination(X, y, kind, P_VALUE_LIMIT)
+    details["history"] = history
+    details["removed"] = removed
+    details["p_values"] = p_values
 
     if len(removed) == 0:
         log("No variable was removed.")
@@ -238,7 +254,7 @@ def select_predictors(data, data_encoded, origins, model_type, target_variable):
                 predictors.append(variable)
                 break
     log(f"Predictors selected: {predictors}")
-    return predictors
+    return predictors, details
 
 
 def save_selected_data(data, predictors, target_variable):

@@ -1,5 +1,3 @@
-import sys
-
 import pandas as pd
 from sklearn.ensemble import IsolationForest, RandomForestClassifier
 from sklearn.metrics import f1_score, matthews_corrcoef
@@ -9,12 +7,6 @@ from sklearn.preprocessing import RobustScaler
 from imblearn.combine import SMOTEENN, SMOTETomek
 from imblearn.over_sampling import ADASYN
 
-from console import (
-    ask_model_type,
-    ask_reference_variable,
-    ask_target_variable,
-    ask_variables_removed,
-)
 from encoding import (
     describe_encoders,
     encode_labels,
@@ -62,16 +54,19 @@ def get_valid_targets(data, model_type):
     return valid
 
 
-def define_target_and_discard(data):
+def define_target_and_discard(data, model_type, target_variable, discarded):
     """Step 6: defines what is going to be predicted and discards variables.
 
-    Asks the type of model and the variable to predict. For clustering the
-    user can give a reference variable (real groups) that is only used to
-    evaluate the clusters. Then asks which variables are discarded before
-    the statistical analysis.
+    The type of model and the variable to predict are given by the user.
+    For clustering the user can give a reference variable (real groups)
+    that is only used to evaluate the clusters, or none. The discarded
+    variables are removed before the statistical analysis.
 
     Args:
         data (pd.DataFrame): Dataset without null values.
+        model_type (str): 'classification', 'regression' or 'clustering'.
+        target_variable (str or None): Target (or reference) variable.
+        discarded (list[str]): Variables to discard.
 
     Returns:
         tuple: A tuple containing:
@@ -79,35 +74,33 @@ def define_target_and_discard(data):
             - str: Model type.
             - str or None: Target (or reference) variable.
             - list[str]: Discarded variables.
+
+    Raises:
+        ValueError: If the target is not valid for the model type.
     """
 
     write_section("Step 6: target variable definition")
-
-    model_type = ask_model_type()
     log(f"Model type selected: {model_type}")
 
     valid_targets = get_valid_targets(data, model_type)
-    target_variable = None
     if model_type == "clustering":
-        if len(valid_targets) > 0:
-            target_variable = ask_reference_variable(valid_targets)
+        if target_variable is not None and target_variable not in valid_targets:
+            raise ValueError(f"'{target_variable}' cannot be the reference variable.")
         log(f"Reference variable selected: {target_variable}")
     else:
-        if len(valid_targets) == 0:
-            sys.exit(f"There is no variable that can be the target of a {model_type} problem.")
-        target_variable = ask_target_variable(valid_targets)
+        if target_variable not in valid_targets:
+            raise ValueError(f"'{target_variable}' cannot be the target of a {model_type} problem.")
         log(f"Target variable selected: {target_variable}")
 
-    available = []
-    for column in data.columns:
-        if column != target_variable:
-            available.append(column)
-    discarded = ask_variables_removed(available)
-    if len(discarded) > 0:
-        data = data.drop(columns=discarded)
-    log(f"Variables discarded: {discarded}")
+    removed = []
+    for column in discarded:
+        if column != target_variable and column in data.columns:
+            removed.append(column)
+    if len(removed) > 0:
+        data = data.drop(columns=removed)
+    log(f"Variables discarded: {removed}")
     log(f"Dataset shape after discarding variables: {data.shape}")
-    return data, model_type, target_variable, discarded
+    return data, model_type, target_variable, removed
 
 
 # ----------------------------------------------------------------------
@@ -164,7 +157,8 @@ def remove_outliers(data, data_encoded):
         data_encoded (pd.DataFrame): Encoded copy of the dataset.
 
     Returns:
-        tuple: (dataset without outliers, encoded copy without outliers).
+        tuple: (dataset without outliers, encoded copy without outliers,
+            DataFrame with the removed rows and their row number).
     """
 
     log("--- Detecting and removing outliers with Isolation Forest...")
@@ -174,10 +168,14 @@ def remove_outliers(data, data_encoded):
     removed = int((~keep).sum())
     log(f"Outliers detected and removed: {removed} of {len(data)} rows.")
 
+    removed_rows = data[~keep].copy()
+    removed_rows.insert(0, "Row", removed_rows.index)
+    removed_rows = removed_rows.reset_index(drop=True)
+
     data = data[keep].reset_index(drop=True)
     data_encoded = data_encoded[keep].reset_index(drop=True)
     log(f"Dataset shape after removing the outliers: {data.shape}")
-    return data, data_encoded
+    return data, data_encoded, removed_rows
 
 
 # ----------------------------------------------------------------------
@@ -241,7 +239,7 @@ def scale_numerical_variables(X_train, X_val, X_test, dummy_columns):
         dummy_columns (list[str]): One-hot columns that are not scaled.
 
     Returns:
-        tuple: (X_train, X_val, X_test) scaled.
+        tuple: (X_train, X_val, X_test, scaler, scaled columns).
     """
 
     columns = []
@@ -258,7 +256,7 @@ def scale_numerical_variables(X_train, X_val, X_test, dummy_columns):
         X_val = X_val.copy()
         X_val[columns] = scaler.transform(X_val[columns])
     log(f"Variables scaled with RobustScaler: {columns}")
-    return X_train, X_val, X_test
+    return X_train, X_val, X_test, scaler, columns
 
 
 def check_class_balance(y):
@@ -268,15 +266,16 @@ def check_class_balance(y):
         y (pd.Series): Encoded target.
 
     Returns:
-        bool: True if the classes are noticeably imbalanced, that is, the
-            smallest class has less than half the rows of the biggest one.
+        tuple: (True if the classes are noticeably imbalanced, that is, the
+            smallest class has less than half the rows of the biggest one,
+            pd.Series with the rows of each class, balance ratio).
     """
 
-    counts = y.value_counts()
-    ratio = counts.min() / counts.max()
+    counts = y.value_counts().sort_index()
+    ratio = float(counts.min() / counts.max())
     log_table("Class distribution:", counts)
     log(f"Balance ratio (smallest class / biggest class): {ratio:.3f}")
-    return bool(ratio < IMBALANCE_THRESHOLD)
+    return bool(ratio < IMBALANCE_THRESHOLD), counts, ratio
 
 
 def score_with_base_model(X_train, y_train, X_val, y_val):
@@ -322,7 +321,8 @@ def manage_imbalanced_data(X_train, y_train, X_val, y_val):
         y_val (pd.Series): Validation labels.
 
     Returns:
-        tuple: (X_train, y_train) of the best option.
+        tuple: (X_train, y_train) of the best option, name of the best
+            option and DataFrame with the comparison.
     """
 
     log("--- Managing imbalanced data...")
@@ -344,15 +344,26 @@ def manage_imbalanced_data(X_train, y_train, X_val, y_val):
 
     best_name = None
     best_score = None
+    rows = {}
     for name, (X_candidate, y_candidate) in candidates.items():
         score = score_with_base_model(X_candidate, y_candidate, X_val, y_val)
         log(f"{name}: MCC={score[0]:.4f}, F1={score[1]:.4f}, accuracy={score[2]:.4f}")
+        rows[name] = {
+            "MCC": score[0],
+            "F1": score[1],
+            "Accuracy": score[2],
+            "Training rows": len(y_candidate),
+        }
         if best_score is None or score > best_score:
             best_score = score
             best_name = name
 
     log(f"Best technique: {best_name}")
-    return candidates[best_name]
+    comparison = pd.DataFrame(rows).T
+    comparison["Training rows"] = comparison["Training rows"].astype(int)
+    comparison = comparison.sort_values(by=["MCC", "F1", "Accuracy"], ascending=False)
+    X_best, y_best = candidates[best_name]
+    return X_best, y_best, best_name, comparison
 
 
 def prepare_data_for_models(data, predictors, target_variable, model_type):
@@ -376,8 +387,13 @@ def prepare_data_for_models(data, predictors, target_variable, model_type):
         dict: Everything the next steps need: 'model_type', 'task'
             ('binary', 'multiclass', 'regression' or 'clustering'),
             'X_train', 'y_train', 'X_val', 'y_val', 'X_test', 'y_test',
-            'X_all', 'reference', 'class_names', 'imbalanced' and
-            'dummy_columns'.
+            'X_all', 'reference', 'class_names', 'imbalanced',
+            'dummy_columns', and what the API needs to use the model with
+            the original values: 'predictors', 'target_variable',
+            'features' (original predictors), 'encoders', 'scaler' and
+            'scaled_columns'. It also has the details shown in the app:
+            'class_counts', 'balance_ratio', 'balancing' and
+            'balancing_best'.
     """
 
     write_section("Step 9: data preparation for the models")
@@ -397,6 +413,16 @@ def prepare_data_for_models(data, predictors, target_variable, model_type):
         "class_names": None,
         "imbalanced": False,
         "dummy_columns": [],
+        "predictors": list(predictors),
+        "target_variable": target_variable,
+        "features": features.copy(),
+        "encoders": {},
+        "scaler": None,
+        "scaled_columns": [],
+        "class_counts": None,
+        "balance_ratio": None,
+        "balancing": None,
+        "balancing_best": None,
     }
 
     # ---------------- Clustering
@@ -406,6 +432,7 @@ def prepare_data_for_models(data, predictors, target_variable, model_type):
         X_all, _, dummy_columns = transform_with_encoders(features, encoders)
         prepared["X_all"] = X_all
         prepared["dummy_columns"] = dummy_columns
+        prepared["encoders"] = encoders
         if target_variable is not None:
             reference, class_names = encode_labels(data[target_variable])
             prepared["reference"] = reference
@@ -434,6 +461,7 @@ def prepare_data_for_models(data, predictors, target_variable, model_type):
                 "X_test": X_test,
                 "y_test": y_test,
                 "dummy_columns": dummy_columns,
+                "encoders": encoders,
             }
         )
         return prepared
@@ -441,7 +469,8 @@ def prepare_data_for_models(data, predictors, target_variable, model_type):
     # ---------------- Classification
     y, class_names = encode_labels(data[target_variable])
     log(f"Classes of the target (label encoding order): {class_names}")
-    imbalanced = check_class_balance(y)
+    imbalanced, class_counts, balance_ratio = check_class_balance(y)
+    named_counts = pd.Series(class_counts.to_numpy(), index=class_names, name="Rows")
     if imbalanced:
         log("The classes are imbalanced. Balanced Accuracy will be used instead of Accuracy.")
     else:
@@ -457,10 +486,14 @@ def prepare_data_for_models(data, predictors, target_variable, model_type):
     X_val, _, _ = transform_with_encoders(X_val, encoders)
     X_test, _, _ = transform_with_encoders(X_test, encoders)
 
-    X_train, X_val, X_test = scale_numerical_variables(X_train, X_val, X_test, dummy_columns)
+    X_train, X_val, X_test, scaler, scaled_columns = scale_numerical_variables(
+        X_train, X_val, X_test, dummy_columns
+    )
 
+    balancing = None
+    balancing_best = None
     if imbalanced:
-        X_train, y_train = manage_imbalanced_data(X_train, y_train, X_val, y_val)
+        X_train, y_train, balancing_best, balancing = manage_imbalanced_data(X_train, y_train, X_val, y_val)
 
     task = "multiclass"
     if len(class_names) == 2:
@@ -477,6 +510,13 @@ def prepare_data_for_models(data, predictors, target_variable, model_type):
             "class_names": class_names,
             "imbalanced": imbalanced,
             "dummy_columns": dummy_columns,
+            "encoders": encoders,
+            "scaler": scaler,
+            "scaled_columns": scaled_columns,
+            "class_counts": named_counts,
+            "balance_ratio": balance_ratio,
+            "balancing": balancing,
+            "balancing_best": balancing_best,
         }
     )
     return prepared

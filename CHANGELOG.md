@@ -50,3 +50,24 @@ In the config.ini the folder_name is changed when selecting the dataset
 
 ## [0.4] - 2026-11-23
 All the code tested and verified
+
+## [1.0] - 2026-12-08
+
+### Added
+- Streamlit app (`app.py`) with one panel per phase, phase bar with back navigation and
+  "Continue" button, ES / EN language selector and the colour palette of the project.
+- Interpretation of the results with fixed thresholds in every panel (`interpretation.py`).
+- Texts of the app in Spanish and English (`i18n.py`).
+- Best model saved automatically in BentoML with its encoders and scaler (`serving.py`),
+  BentoML service (`service.py`) and a form to test it through the API.
+- Null markers chosen for a single variable, besides the general ones.
+- Backward elimination history, removed outlier rows, balancing comparison table and
+  classification reports kept to be shown in the app.
+- `.streamlit/config.toml` with the theme.
+### Modified
+- Every run is saved in its own folder: `outputs/<dataset>/<date and time>/`.
+- The steps receive the choices of the user as arguments; the questions on the console are
+  only in `main.py`.
+- The clustering is split in two parts: Hopkins statistic and then the models.
+- The SHAP step returns the files and importance of every class or cluster.
+

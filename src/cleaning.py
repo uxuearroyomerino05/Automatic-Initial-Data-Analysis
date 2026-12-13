@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
 
-from console import ask_special_na_values, ask_variable_data_type
 from fields import is_numeric_variable, log, log_table, write_section
 
 COMMON_NA_VALUES = [
@@ -46,7 +45,7 @@ BOOLEAN_MAP = {
 # ----------------------------------------------------------------------
 # Null values marking
 # ----------------------------------------------------------------------
-def replace_null_values(data, na_values):
+def replace_null_values(data, na_values, counts=None):
     """Replaces the given null markers with real null values (NaN).
 
     The comparison ignores upper/lower case and surrounding spaces. Empty
@@ -56,6 +55,8 @@ def replace_null_values(data, na_values):
     Args:
         data (pd.DataFrame): Dataset to correct.
         na_values (list[str]): Strings that mark a null value.
+        counts (dict, optional): Number of replaced values per variable. It
+            is updated if it is given.
 
     Returns:
         pd.DataFrame: Dataset with the null markers replaced by NaN.
@@ -87,6 +88,62 @@ def replace_null_values(data, na_values):
         if replaced > 0:
             data[column] = series.mask(mask)
             log(f"Variable '{column}': {replaced} values replaced with NaN.")
+            if counts is not None:
+                counts[column] = counts.get(column, 0) + replaced
+    return data
+
+
+def replace_variable_null_values(data, variable_na_values, counts=None):
+    """Replaces the null markers chosen for a single variable.
+
+    The values are chosen from the values that each variable contains, so
+    they are compared exactly as text.
+
+    Args:
+        data (pd.DataFrame): Dataset to correct.
+        variable_na_values (dict): For each variable, the list of values
+            (as text) that mean a null value in that variable.
+        counts (dict, optional): Number of replaced values per variable. It
+            is updated if it is given.
+
+    Returns:
+        pd.DataFrame: Dataset with the null markers replaced by NaN.
+    """
+
+    data = data.copy()
+    for column, values in variable_na_values.items():
+        if column not in data.columns or len(values) == 0:
+            continue
+        markers = []
+        for value in values:
+            markers.append(str(value))
+        series = data[column]
+        text = series.astype("string")
+        mask = text.isin(markers).fillna(False).to_numpy(dtype=bool)
+        replaced = int(mask.sum())
+        if replaced > 0:
+            data[column] = series.mask(mask)
+            log(f"Variable '{column}': {replaced} values {markers} replaced with NaN.")
+            if counts is not None:
+                counts[column] = counts.get(column, 0) + replaced
+    return data
+
+
+def mark_null_values(data, general_na_values, variable_na_values, counts=None):
+    """Marks the general null markers and the ones of each variable.
+
+    Args:
+        data (pd.DataFrame): Dataset to correct.
+        general_na_values (list[str]): Markers applied to every variable.
+        variable_na_values (dict): Markers of each variable.
+        counts (dict, optional): Number of replaced values per variable.
+
+    Returns:
+        pd.DataFrame: Dataset with the null markers replaced by NaN.
+    """
+
+    data = replace_null_values(data, general_na_values, counts)
+    data = replace_variable_null_values(data, variable_na_values, counts)
     return data
 
 
@@ -121,12 +178,27 @@ def suggest_data_type(series):
     return "str"
 
 
-def convert_to_numeric(series, name):
+def warn(name, message, messages):
+    """Writes a warning of a variable and keeps it in a list.
+
+    Args:
+        name (str): Name of the variable.
+        message (str): Text of the warning.
+        messages (list or None): List where the warning is added.
+    """
+
+    log(f"Warning: '{name}' {message}")
+    if messages is not None:
+        messages.append(message)
+
+
+def convert_to_numeric(series, name, messages=None):
     """Converts a variable to float64, turning invalid values into NaN.
 
     Args:
         series (pd.Series): Variable to convert.
         name (str): Name of the variable, used in the warnings.
+        messages (list, optional): List where the warnings are added.
 
     Returns:
         pd.Series: Numeric variable.
@@ -135,11 +207,11 @@ def convert_to_numeric(series, name):
     converted = pd.to_numeric(series, errors="coerce")
     new_nulls = int(converted.isna().sum() - series.isna().sum())
     if new_nulls > 0:
-        log(f"Warning: '{name}' has {new_nulls} values that are not numbers. They are now NaN.")
+        warn(name, f"has {new_nulls} values that are not numbers. They are now NaN.", messages)
     return converted.astype("float64")
 
 
-def convert_variable(series, data_type, name):
+def convert_variable(series, data_type, name, messages=None):
     """Converts a variable to the data type chosen by the user.
 
     Null values are always kept as null values. Integer variables with null
@@ -149,19 +221,20 @@ def convert_variable(series, data_type, name):
         series (pd.Series): Variable to convert.
         data_type (str): One of 'int', 'float', 'str', 'bool' or 'datetime'.
         name (str): Name of the variable, used in the warnings.
+        messages (list, optional): List where the warnings are added.
 
     Returns:
         tuple: (converted series, data type really applied).
     """
 
     if data_type == "float":
-        return convert_to_numeric(series, name), "float"
+        return convert_to_numeric(series, name, messages), "float"
 
     if data_type == "int":
-        numbers = convert_to_numeric(series, name)
+        numbers = convert_to_numeric(series, name, messages)
         values = numbers.dropna()
         if (values % 1 != 0).any():
-            log(f"Warning: '{name}' has decimal values and cannot be an integer. It is kept as float.")
+            warn(name, "has decimal values and cannot be an integer. It is kept as float.", messages)
             return numbers, "float"
         if numbers.isna().any():
             return numbers, "int"
@@ -172,7 +245,7 @@ def convert_variable(series, data_type, name):
         mapped = text.map(BOOLEAN_MAP)
         new_nulls = int(mapped.isna().sum() - series.isna().sum())
         if new_nulls > 0:
-            log(f"Warning: '{name}' has {new_nulls} values that are not booleans. They are now NaN.")
+            warn(name, f"has {new_nulls} values that are not booleans. They are now NaN.", messages)
         if mapped.isna().any():
             return mapped.astype(object), "bool"
         return mapped.astype(bool), "bool"
@@ -181,7 +254,7 @@ def convert_variable(series, data_type, name):
         converted = pd.to_datetime(series, errors="coerce")
         new_nulls = int(converted.isna().sum() - series.isna().sum())
         if new_nulls > 0:
-            log(f"Warning: '{name}' has {new_nulls} values that are not dates. They are now NaT.")
+            warn(name, f"has {new_nulls} values that are not dates. They are now NaT.", messages)
         return converted, "datetime"
 
     # str: the null values must not become the text 'nan'
@@ -213,52 +286,87 @@ def restore_variable_types(data, variable_types):
 # ----------------------------------------------------------------------
 # Step 4
 # ----------------------------------------------------------------------
-def clean_data(data):
+def suggest_data_types(data):
+    """Detects the most likely data type of every variable.
+
+    Args:
+        data (pd.DataFrame): Dataset with the null values already marked.
+
+    Returns:
+        dict: Suggested type of each variable.
+    """
+
+    suggestions = {}
+    for column in data.columns:
+        suggestions[column] = suggest_data_type(data[column])
+    return suggestions
+
+
+def clean_data(data, general_na_values, variable_na_values, chosen_types):
     """Step 4: cleans the data.
 
-    First the null values are marked correctly (the user can give the
-    names used in the dataset, otherwise the most common ones are used),
-    then the duplicated rows are removed and finally the type of each
-    variable is asked on the console and applied.
+    First the null values are marked correctly (the general markers are
+    applied to every variable and the ones chosen for a variable only to
+    it), then the duplicated rows are removed and finally the type chosen
+    for each variable is applied. If a type cannot be applied (for example
+    an integer with decimals) the error is handled and written as a warning.
 
     Args:
         data (pd.DataFrame): Dataset as it was read from the CSV.
+        general_na_values (list[str]): Null markers of all the variables.
+        variable_na_values (dict): Null markers of each variable.
+        chosen_types (dict): Type chosen for each variable. Variables not
+            in the dict keep the suggested type.
 
     Returns:
-        tuple: (cleaned DataFrame, dict with the data type of each variable).
+        tuple: A tuple containing:
+            - pd.DataFrame: Cleaned dataset.
+            - dict: Data type really applied to each variable.
+            - dict: Details of the cleaning: 'replaced' (null values marked
+              per variable), 'duplicates' (rows removed), 'suggested'
+              (suggested types) and 'warnings' (messages per variable).
     """
 
     write_section("Step 4: data cleaning")
 
     # --- Null values
     log("--- Marking the null values...")
-    special_values = ask_special_na_values(data)
-    if len(special_values) > 0:
-        na_values = special_values
-        log(f"Null values given by the user: {na_values}")
-    else:
-        na_values = COMMON_NA_VALUES
-        log(f"No null values given. The most common ones are used: {na_values}")
-    data = replace_null_values(data, na_values)
+    log(f"General null values (all the variables): {general_na_values}")
+    if len(variable_na_values) > 0:
+        log(f"Null values of each variable: {variable_na_values}")
+    replaced = {}
+    data = mark_null_values(data, general_na_values, variable_na_values, replaced)
 
     # --- Duplicated rows
     rows_before = len(data)
     data = data.drop_duplicates().reset_index(drop=True)
-    log(f"--- Duplicated rows removed: {rows_before - len(data)}. New shape: {data.shape}")
+    duplicates = rows_before - len(data)
+    log(f"--- Duplicated rows removed: {duplicates}. New shape: {data.shape}")
 
     # --- Data types
     log("--- Updating the data types of the variables...")
+    suggested = suggest_data_types(data)
     variable_types = {}
+    warnings_by_variable = {}
     for column in data.columns:
-        suggested_type = suggest_data_type(data[column])
-        chosen_type = ask_variable_data_type(column, suggested_type)
-        data[column], applied_type = convert_variable(data[column], chosen_type, column)
+        chosen_type = chosen_types.get(column, suggested[column])
+        messages = []
+        data[column], applied_type = convert_variable(data[column], chosen_type, column, messages)
         variable_types[column] = applied_type
+        if len(messages) > 0:
+            warnings_by_variable[column] = messages
 
     new_types = pd.Series(variable_types, name="data type")
     log_table("New data types of the variables:", new_types)
     log_table("Variable formats in memory:", data.dtypes.astype(str))
-    return data, variable_types
+    details = {
+        "replaced": replaced,
+        "duplicates": duplicates,
+        "suggested": suggested,
+        "warnings": warnings_by_variable,
+        "shape": data.shape,
+    }
+    return data, variable_types, details
 
 
 def convert_datetimes_to_numbers(data, variable_types):
