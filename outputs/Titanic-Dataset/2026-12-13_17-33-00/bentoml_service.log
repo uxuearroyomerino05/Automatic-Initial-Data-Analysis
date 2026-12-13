@@ -1,0 +1,7 @@
+2026-12-13T17:42:08+0100 [INFO] [cli] Starting production HTTP BentoServer from "service:AIDAService" listening on http://localhost:3000 (Press CTRL+C to quit)
+C:\Users\User\miniconda3\envs\portafolio\Lib\site-packages\_bentoml_impl\worker\service.py:225: DeprecationWarning: 'asyncio.WindowsSelectorEventLoopPolicy' is deprecated and slated for removal in Python 3.16
+  asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())  # type: ignore
+C:\Users\User\miniconda3\envs\portafolio\Lib\site-packages\_bentoml_impl\worker\service.py:225: DeprecationWarning: 'asyncio.set_event_loop_policy' is deprecated and slated for removal in Python 3.16
+  asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())  # type: ignore
+2026-12-13T17:42:15+0100 [INFO] [entry_service:AIDAService:1] Service AIDAService initialized
+2026-12-13T17:43:12+0100 [INFO] [entry_service:AIDAService:1] 127.0.0.1:4197 (scheme=http,method=POST,path=/predict,type=application/json,length=125) (status=200,type=application/json,length=104) 80.759ms (trace=ccff31f68fcf18c74a9966ca6bfd54f1,span=753be8087c86e278,sampled=0,service.name=AIDAService)

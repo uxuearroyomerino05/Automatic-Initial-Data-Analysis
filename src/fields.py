@@ -26,6 +26,7 @@ CAPTURE = {
     "active": False,
     "lines": [],
     "files": [],
+    "listener": None,
 }
 
 
@@ -187,12 +188,18 @@ def setup_output_folder(dataset_path):
 # ----------------------------------------------------------------------
 # Capture of the messages (Streamlit app)
 # ----------------------------------------------------------------------
-def start_capture():
-    """Starts keeping the messages and created files in memory."""
+def start_capture(listener=None):
+    """Starts keeping the messages and created files in memory.
+
+    Args:
+        listener (function, optional): Function called with every message
+            as soon as it is written, so the app can show the progress.
+    """
 
     CAPTURE["active"] = True
     CAPTURE["lines"] = []
     CAPTURE["files"] = []
+    CAPTURE["listener"] = listener
 
 
 def stop_capture():
@@ -207,6 +214,7 @@ def stop_capture():
     CAPTURE["active"] = False
     CAPTURE["lines"] = []
     CAPTURE["files"] = []
+    CAPTURE["listener"] = None
     return lines, files
 
 
@@ -278,6 +286,8 @@ def write_report(text):
 
     if CAPTURE["active"]:
         CAPTURE["lines"].append(text)
+        if CAPTURE["listener"] is not None:
+            CAPTURE["listener"](text)
         return
     _, report_file = get_output_paths()
     write_document(report_file, text)

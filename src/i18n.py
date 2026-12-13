@@ -12,6 +12,7 @@ TEXTS = {
     "back": {"ES": "← Volver a la fase anterior", "EN": "← Back to the previous phase"},
     "interpretation": {"ES": "Interpretación", "EN": "Interpretation"},
     "running": {"ES": "Calculando...", "EN": "Calculating..."},
+    "done_in": {"ES": "Calculado en {s} s", "EN": "Calculated in {s} s"},
     "report_text": {"ES": "Texto del informe de esta fase", "EN": "Report text of this phase"},
     "future": {"ES": "Mejora futura", "EN": "Future improvement"},
     "variable": {"ES": "Variable", "EN": "Variable"},

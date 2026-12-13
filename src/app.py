@@ -215,11 +215,13 @@ def run_phase(phase, function, *arguments, keep=False):
         clear_from(phase + 1)
     else:
         clear_from(phase)
-    fields.start_capture()
+    progress = ProgressBox()
+    fields.start_capture(progress.add)
     try:
         output = function(*arguments)
     finally:
         lines, files = fields.stop_capture()
+        progress.close()
     if keep:
         st.session_state["logs"][phase] = st.session_state["logs"].get(phase, []) + lines
         st.session_state["phase_files"][phase] = st.session_state["phase_files"].get(phase, []) + files
@@ -228,6 +230,50 @@ def run_phase(phase, function, *arguments, keep=False):
         st.session_state["phase_files"][phase] = files
     update_report()
     return output
+
+
+class ProgressBox:
+    """Box that shows the messages of a phase while it is being calculated.
+
+    The calculation of a phase can take a while (for example MissForest),
+    so the last messages written in the report are shown live together
+    and the total time is shown when it finishes.
+
+    Attributes:
+        status: Streamlit status container.
+        placeholder: Place where the messages are written.
+        lines (list[str]): Messages received.
+        start (float): Time when the calculation started.
+    """
+
+    MAX_LINES = 12
+
+    def __init__(self):
+        """Creates the status box."""
+
+        self.status = st.status(t("running"), expanded=True)
+        self.placeholder = self.status.empty()
+        self.lines = []
+        self.start = time.time()
+
+    def add(self, line):
+        """Shows a new message.
+
+        Args:
+            line (str): Message written in the report.
+        """
+
+        if line.strip() == "" or line.startswith(fields.SEPARATOR):
+            return
+        self.lines.append(line)
+        self.status.update(label=f"{t('running')} · {line[:90]}")
+        self.placeholder.code("\n".join(self.lines[-self.MAX_LINES:]), language=None)
+
+    def close(self):
+        """Marks the calculation as finished and folds the box."""
+
+        elapsed = int(time.time() - self.start)
+        self.status.update(label=f"✓ {t('done_in', s=elapsed)}", state="complete", expanded=False)
 
 
 def quiet(function, *arguments):
@@ -559,7 +605,7 @@ def phase_1():
         st.session_state["logs"] = {}
         st.session_state["phase_files"] = {}
         stop_server()
-        with st.spinner(t("running")):
+        with st.container():
             try:
                 st.session_state["results"][1] = run_phase(1, compute_loading, chosen)
             except ValueError as error:
@@ -711,7 +757,7 @@ def phase_2():
     if previous is not None:
         show_note(t("redo_warning"))
     if st.button(t("apply_cleaning"), type="primary"):
-        with st.spinner(t("running")):
+        with st.container():
             na_copy = {}
             for name, values in st.session_state["na_values"].items():
                 na_copy[name] = list(values)
@@ -755,7 +801,7 @@ def phase_3():
     """Panel 3: imputation of the null values."""
 
     if result(3) is None:
-        with st.spinner(t("running")):
+        with st.container():
             previous = result(2)
             data, types, details = run_phase(3, handle_null_values, previous["data"], previous["types"])
             st.session_state["results"][3] = {"data": data, "types": types, "details": details}
@@ -893,7 +939,7 @@ def phase_4():
         show_note(t("redo_warning"))
     if st.button(t("apply"), type="primary", disabled=not can_apply):
         try:
-            with st.spinner(t("running")):
+            with st.container():
                 new_data, chosen_type, chosen_target, removed = run_phase(
                     4, define_target_and_discard, data, model_type, target, list(discarded)
                 )
@@ -956,7 +1002,7 @@ def phase_5():
 
     setup = result(4)
     if result(5) is None:
-        with st.spinner(t("running")):
+        with st.container():
             st.session_state["results"][5] = run_phase(5, compute_correlation, setup["data"], setup["model_type"],
                                                        setup["target"])
     output = result(5)
@@ -1118,7 +1164,7 @@ def phase_6():
             if choice != "backward":
                 method = "manual"
                 mode = choice
-            with st.spinner(t("running")):
+            with st.container():
                 st.session_state["results"][6] = run_phase(
                     6, compute_selection, data, result(5)["encoded"], result(5)["origins"], setup["model_type"],
                     target, method, mode, list(chosen_variables)
@@ -1230,7 +1276,7 @@ def phase_7():
 
     setup = result(4)
     if result(7) is None:
-        with st.spinner(t("running")):
+        with st.container():
             st.session_state["results"][7] = run_phase(7, prepare_data_for_models, result(6)["data"],
                                                        result(6)["predictors"], setup["target"], setup["model_type"])
     prepared = result(7)
@@ -1329,7 +1375,7 @@ def start_clustering():
     """Runs the clustering models after pressing 'Continue'."""
 
     prepared = result(7)
-    with st.spinner(t("running")):
+    with st.container():
         output = run_phase(8, compute_clustering_models, prepared, keep=True)
     st.session_state["results"][8]["result"] = output["result"]
     st.session_state["results"][8]["saved"] = output["saved"]
@@ -1358,7 +1404,7 @@ def phase_8():
         return
 
     if result(8) is None:
-        with st.spinner(t("running")):
+        with st.container():
             st.session_state["results"][8] = run_phase(8, compute_models, prepared)
     output = result(8)
     model_result = output["result"]
@@ -1418,7 +1464,7 @@ def phase_8_clustering(prepared, setup):
     """
 
     if result(8) is None:
-        with st.spinner(t("running")):
+        with st.container():
             tendency = run_phase(8, check_clustering_tendency, prepared)
             st.session_state["results"][8] = {"tendency": tendency, "result": None, "saved": None}
     output = result(8)
@@ -1513,7 +1559,7 @@ def phase_9():
     prepared = result(7)
     model_result = result(8)["result"]
     if result(9) is None:
-        with st.spinner(t("running")):
+        with st.container():
             summary = run_phase(9, interpret_model, prepared, model_result)
             st.session_state["results"][9] = {"summary": summary}
     summary = result(9)["summary"]

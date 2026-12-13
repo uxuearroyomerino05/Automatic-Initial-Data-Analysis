@@ -519,6 +519,7 @@ def impute_multivariate(data, columns, details=None):
     best_method = None
     best_score = None
     for method in MISSFOREST_METHODS:
+        log(f"Evaluating {method} (hiding 10% of the known values)...")
         score = evaluate_missforest(frame, columns, categorical_names, method)
         scores[method] = score
         if score is None:
@@ -540,6 +541,7 @@ def impute_multivariate(data, columns, details=None):
 
     log(f"Best multivariate method: {best_method}")
     details["best"] = best_method
+    log(f"Imputing the real null values with {best_method}...")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
